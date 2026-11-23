@@ -17,6 +17,7 @@ class Settings:
     drift_floor: float   # alert if moving average falls below this
     judge_model: str     # model used as the summary judge
     use_judge: bool      # False = skip the judge call (halves the number of API calls)
+    max_error_rate: float  # above this share of errored cases the run is INCONCLUSIVE
     concurrency: int     # parallel LLM calls
     slack_webhook: str
     report_url: str
@@ -30,6 +31,7 @@ def load_settings() -> Settings:
         drift_floor=float(_get("DRIFT_FLOOR", "0.85")),
         judge_model=_get("JUDGE_MODEL", "gpt-4o-mini"),
         use_judge=_get("USE_JUDGE", "true").lower() not in ("0", "false", "no", "off"),
+        max_error_rate=float(_get("MAX_ERROR_RATE", "0.10")),
         concurrency=int(_get("CONCURRENCY", "5")),
         slack_webhook=_get("SLACK_WEBHOOK_URL", ""),
         report_url=_get("REPORT_URL", ""),

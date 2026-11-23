@@ -1,5 +1,6 @@
 """Builds the HTML diff report, the markdown summary (PR comment) and the Slack message."""
 import html
+from collections import Counter
 from typing import Optional
 
 from .compare import Comparison
@@ -52,6 +53,9 @@ def render_html(run: RunRecord, cmp: Optional[Comparison], history, drift: dict,
 <p class="meta">Prompt <b>{e(run.prompt_version)}</b> · model <b>{e(run.model)}</b> · provider {e(run.provider)} ·
 dataset v{e(run.dataset_version)} · {e(run.timestamp)} · run <code>{e(run.run_id)}</code></p>
 """
+    if run.errored:
+        body += (f'<p class="bad">{run.errored} of {len(run.results)} case(s) got no usable answer '
+                 f'and were not counted as wrong.</p>')
     if cmp is None:
         body += "<p><b>No baseline found</b> - this run is the first reference point.</p>"
     else:
@@ -68,7 +72,12 @@ dataset v{e(run.dataset_version)} · {e(run.timestamp)} · run <code>{e(run.run_
     pct = lambda v: f"{v:.1%}"
     body += "<h2>Scorecard</h2><table><tr><th></th><th>Baseline</th><th>This run</th><th>Δ</th></tr>"
     b = cmp
-    body += row("Pass rate", b.base_rate if b else None, run.pass_rate, pct)
+    if cmp:
+        body += row(f"Pass rate (on {cmp.n_compared} compared cases)", cmp.base_rate, cmp.cur_rate, pct)
+        if cmp.n_compared != len(run.results):
+            body += row("Whole run (answered cases)", None, run.pass_rate, pct)
+    else:
+        body += row("Pass rate", None, run.pass_rate, pct)
     body += row("Avg summary score (1-5)", None, run.avg_judge, lambda v: f"{v:.2f}")
     body += row("Avg latency (ms)", None, run.avg_latency_ms, lambda v: f"{v:.0f}")
     body += row("Total tokens", None, run.total_tokens, lambda v: f"{v:,.0f}")
@@ -109,10 +118,15 @@ def summary_md(run: RunRecord, cmp: Optional[Comparison], drift: dict) -> str:
     """Markdown posted as the PR comment."""
     s = f"### {EMOJI[run.status]} Prompt regression check: {run.status.upper()}\n"
     s += f"Prompt `{run.prompt_version}` · model `{run.model}` · provider `{run.provider}`\n\n"
+    if run.errored:
+        s += f"_Note: {run.errored} of {len(run.results)} case(s) got no usable answer and were not counted as wrong._\n\n"
     if cmp is None:
         return s + f"No baseline found. Pass rate: **{run.pass_rate:.1%}**\n"
     s += "| | Baseline | This run | Δ |\n|---|---|---|---|\n"
-    s += f"| Pass rate | {cmp.base_rate:.1%} | {cmp.cur_rate:.1%} | {cmp.delta:+.1%} |\n\n"
+    s += f"| Pass rate ({cmp.n_compared} compared cases) | {cmp.base_rate:.1%} | {cmp.cur_rate:.1%} | {cmp.delta:+.1%} |\n\n"
+    if cmp.n_compared != len(run.results):
+        s += (f"Whole run: {run.pass_rate:.1%} over {len(run.results) - run.errored} answered case(s); "
+              f"only {cmp.n_compared} could be compared with the baseline.\n\n")
     s += f"{len(cmp.regressions)} regressions, {len(cmp.improvements)} improvements (sign-test p={cmp.p_value:.3f}).\n"
     for r in cmp.reasons:
         s += f"- {r}\n"
@@ -127,7 +141,8 @@ def slack_text(run: RunRecord, cmp: Optional[Comparison], drift: dict, url: str)
     head = {"pass": "PASS", "warning": "WARNING", "critical": "FAILED"}[run.status]
     t = f"{EMOJI[run.status]} *{head}* - prompt `{run.prompt_version}` ({run.model})\n"
     if cmp:
-        t += (f"{len(cmp.regressions)} regressions detected, accuracy {cmp.base_rate:.0%} -> {cmp.cur_rate:.0%}\n")
+        scope = "" if cmp.n_compared == len(run.results) else f" (on {cmp.n_compared} compared cases)"
+        t += (f"{len(cmp.regressions)} regressions detected, accuracy {cmp.base_rate:.0%} -> {cmp.cur_rate:.0%}{scope}\n")
     else:
         t += f"First run, accuracy {run.pass_rate:.0%}\n"
     if drift.get("warning"):
@@ -135,3 +150,22 @@ def slack_text(run: RunRecord, cmp: Optional[Comparison], drift: dict, url: str)
     if url:
         t += f"<{url}|Full diff report>"
     return t
+
+
+def inconclusive_md(run: RunRecord, max_rate: float) -> str:
+    """PR-comment text when too many cases errored: we could not measure, so we claim nothing."""
+    counts = Counter((x.error or "unknown error")[:120] for x in run.results if x.predicted_category is None)
+    s = "### ⚪ Prompt regression check: INCONCLUSIVE\n"
+    s += f"Prompt `{run.prompt_version}` · model `{run.model}` · provider `{run.provider}`\n\n"
+    s += (f"**{run.errored} of {len(run.results)} cases ({run.error_rate:.0%}) got no usable answer** "
+          f"(limit {max_rate:.0%}). The AI was not measured properly, so no comparison was made "
+          f"and no regression is claimed.\n\nMost common errors:\n")
+    for msg, n in counts.most_common(3):
+        s += f"- `{msg}` ({n}x)\n"
+    return s + "\nCheck the API key, model name, rate limits and network, then run again.\n"
+
+
+def slack_inconclusive(run: RunRecord, url: str) -> str:
+    t = (f"⚪ *INCONCLUSIVE* - prompt `{run.prompt_version}` ({run.model})\n"
+         f"{run.errored} of {len(run.results)} cases got no usable answer; no comparison made.\n")
+    return t + (f"<{url}|Details>" if url else "")
