@@ -83,3 +83,20 @@ def test_documentation_placeholders_are_not_flagged(repo, placeholder):
 def test_not_a_git_repo_is_an_error(tmp_path, capsys):
     assert scan.main(["--path", str(tmp_path)]) == 2
     assert "not a git repository" in capsys.readouterr().out
+
+
+def test_folder_inside_a_larger_repo_is_refused(repo, capsys):
+    """Regression test: scanning a subfolder must not silently scan the parent repository."""
+    commit(repo, "a.py", "print('x')\n")
+    sub = repo / "sub"
+    sub.mkdir()
+    assert scan.main(["--path", str(sub)]) == 2
+    assert "inside the git repository" in capsys.readouterr().out
+
+
+def test_not_a_git_repo_inside_another_repo_is_still_an_error(repo):
+    """Mirrors a Windows machine whose Temp folder lives inside a repository in the home folder."""
+    commit(repo, "a.py", "print('x')\n")
+    plain = repo / "not_a_repo_folder"
+    plain.mkdir()
+    assert scan.main(["--path", str(plain)]) == 2

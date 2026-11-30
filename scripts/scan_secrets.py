@@ -110,8 +110,17 @@ def main(argv=None) -> int:
     ap.add_argument("--no-history", action="store_true", help="skip the commit-history scan")
     a = ap.parse_args(argv)
 
-    if _git(a.path, "rev-parse", "--is-inside-work-tree").returncode != 0:
+    top = _git(a.path, "rev-parse", "--show-toplevel")
+    if top.returncode != 0:
         print(f"ERROR: {os.path.abspath(a.path)} is not a git repository (or git is not installed).")
+        return 2
+    # Refuse to scan a folder that merely sits INSIDE a bigger repository: git would silently scan the
+    # whole parent repository (and its history) instead of what the user pointed at.
+    top_dir = os.path.normcase(os.path.realpath(top.stdout.strip()))
+    here = os.path.normcase(os.path.realpath(a.path))
+    if top_dir != here:
+        print(f"ERROR: {os.path.abspath(a.path)} is inside the git repository rooted at {top.stdout.strip()}.\n"
+              f"Run the scan from that repository's root, or pass --path {top.stdout.strip()}.")
         return 2
 
     findings = scan_working_tree(a.path)
