@@ -66,10 +66,23 @@ class RunRecord(BaseModel):
     timestamp: str
     results: list[CaseResult]
     status: str = "pass"
+    dataset_hash: str = ""   # fingerprint of the golden dataset used (empty in older files)
+    partial: bool = False    # True when only some cases were run (--limit)
+
+    @property
+    def errored(self) -> int:
+        """Cases where the AI gave NO usable answer (provider error, bad JSON, invalid category)."""
+        return sum(1 for r in self.results if r.predicted_category is None)
+
+    @property
+    def error_rate(self) -> float:
+        return self.errored / len(self.results) if self.results else 0.0
 
     @property
     def pass_rate(self) -> float:
-        return sum(r.passed for r in self.results) / len(self.results) if self.results else 0.0
+        """Share of ANSWERED cases that were correct. Errored cases are not counted as wrong."""
+        answered = len(self.results) - self.errored
+        return sum(r.passed for r in self.results) / answered if answered > 0 else 0.0
 
     @property
     def avg_judge(self) -> float:

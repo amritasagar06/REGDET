@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import json
 import os
+import random
 import re
 import time
 from dataclasses import dataclass
@@ -17,6 +18,14 @@ from .models import CATEGORIES
 class LLMResponse:
     text: str
     tokens: int
+
+
+BACKOFF_BASE = 2.0  # seconds; tests set this tiny so retries are instant
+
+
+def _backoff(attempt: int) -> float:
+    """Exponential backoff (2, 4, 8, 16, 30 s...) with random jitter so retries do not synchronise."""
+    return min(BACKOFF_BASE * 2 ** attempt, 30) * random.uniform(0.5, 1.5)
 
 
 def parse_json(text: str) -> dict:
@@ -40,7 +49,10 @@ class OpenAIProvider:
             raise RuntimeError("OPENAI_API_KEY is not set. Put it in .env or use --provider mock.")
         from openai import AsyncOpenAI
         base = os.getenv("OPENAI_BASE_URL") or None  # empty = official OpenAI
-        self.client = AsyncOpenAI(base_url=base, max_retries=0)  # we do our own retrying below
+        import httpx
+        timeout = float(os.getenv("REQUEST_TIMEOUT") or 60)  # seconds; the SDK default is 600
+        self.client = AsyncOpenAI(base_url=base, max_retries=0,  # we do our own retrying below
+                                  timeout=httpx.Timeout(timeout, connect=5.0))
         self.json_mode = True  # switched off automatically if the service rejects it
         self.rpm = float(os.getenv("REQUESTS_PER_MINUTE") or 0)  # 0 = no throttling
         self._lock = asyncio.Lock()
@@ -76,7 +88,7 @@ class OpenAIProvider:
                     continue
                 if status in (400, 401, 403, 404):  # wrong key/model: retrying cannot help
                     raise
-                await asyncio.sleep(min(2 * 2 ** attempt, 30))  # rate limit / network: back off and retry
+                await asyncio.sleep(_backoff(attempt))  # rate limit / network: back off (with jitter) and retry
         raise last
 
 

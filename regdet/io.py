@@ -1,4 +1,5 @@
 """Loading prompts and the golden dataset from disk."""
+import hashlib
 import json
 
 import yaml
@@ -20,3 +21,10 @@ def load_dataset(path: str) -> tuple[str, list[GoldenCase]]:
     if dupes:
         raise ValueError(f"Duplicate case ids in dataset: {sorted(dupes)}")
     return raw["dataset_version"], cases
+
+
+def dataset_hash(cases: list[GoldenCase]) -> str:
+    """A short fingerprint of the dataset content. Changes if any email, label or summary changes."""
+    keep = ("id", "email", "expected_category", "ideal_summary")  # editing notes/difficulty must not change it
+    payload = json.dumps([{k: getattr(c, k) for k in keep} for c in cases], sort_keys=True).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()[:12]
