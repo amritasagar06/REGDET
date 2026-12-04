@@ -1,4 +1,4 @@
-"""Seeds 6 fake historical runs whose pass rate slowly sinks (92% -> 87%, ~1% per run).
+"""Seeds 6 fake historical runs whose pass rate slowly sinks (92.5% -> 87.5%, ~1% per run).
 No single run-to-run drop passes the 3% warning threshold, but the 7-run average does fall below
 DRIFT_FLOOR. After seeding, do one real run with DRIFT_FLOOR=0.92 to see the 'slow drift' alert:
 
@@ -17,16 +17,17 @@ from regdet.models import CaseResult, RunRecord
 from regdet.store import save_run
 
 DB = "data/history.db"
-_, cases = load_dataset("data/golden_dataset.json")
-rates = [0.925, 0.925, 0.90, 0.90, 0.875, 0.875]  # 37,37,36,36,35,35 passes out of 40
+DATASET = "data/banking77/dev.jsonl"
+dataset_version, cases = load_dataset(DATASET)
+rates = [0.925, 0.925, 0.90, 0.90, 0.875, 0.875]
 now = datetime.now(timezone.utc)
 for i, rate in enumerate(rates):
     n_pass = round(rate * len(cases))
-    results = [CaseResult(case_id=c.id, expected_category=c.expected_category,
-                          predicted_category=c.expected_category, passed=(j < n_pass))
+    results = [CaseResult(case_id=c.id, expected_category=c.label_name,
+                          predicted_category=c.label_name, passed=(j < n_pass))
                for j, c in enumerate(cases)]
     ts = now - timedelta(days=len(rates) - i)
     save_run(DB, RunRecord(run_id=f"seed-{i}", prompt_version=f"seed-{i}", model="gpt-4o-mini",
-                           provider="mock", dataset_version="1.0.0",
+                           provider="mock", dataset_version=dataset_version,
                            timestamp=ts.isoformat(timespec="seconds"), results=results))
 print(f"Seeded {len(rates)} runs into {DB}")

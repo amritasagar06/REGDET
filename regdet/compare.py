@@ -2,7 +2,11 @@
 from dataclasses import dataclass, field
 from math import comb
 
-from .models import CATEGORIES, CaseResult, RunRecord
+from .models import CaseResult, RunRecord
+
+# With 77 intents each class has few examples, so one flipped case moves a class by several points.
+# Only classes with at least this many compared cases can trigger the per-intent warning.
+MIN_CATEGORY_N = 5
 
 
 @dataclass
@@ -13,7 +17,7 @@ class Comparison:
     cur_rate: float
     delta: float                     # cur - base (negative = worse)
     n_compared: int                  # cases that were valid in BOTH runs and had the same label
-    per_category: dict[str, dict]    # cat -> {base, cur, delta}
+    per_category: dict[str, dict]    # intent -> {base, cur, delta, n}
     regressions: list[tuple[CaseResult, CaseResult]] = field(default_factory=list)   # (old, new)
     improvements: list[tuple[CaseResult, CaseResult]] = field(default_factory=list)
     p_value: float = 1.0
@@ -69,10 +73,10 @@ def compare(cur: RunRecord, base: RunRecord, warn: float = 0.03, crit: float = 0
 
     per_cat, reasons = {}, []
     status = "pass"
-    for cat in CATEGORIES:
-        cb = _rate([r for r in b if r.expected_category == cat])
-        cc = _rate([r for r in c if r.expected_category == cat])
-        per_cat[cat] = {"base": cb, "cur": cc, "delta": cc - cb}
+    for cat in sorted({r.expected_category for r in b}):   # intents come from the data, not a fixed list
+        bs = [r for r in b if r.expected_category == cat]
+        cs = [r for r in c if r.expected_category == cat]
+        per_cat[cat] = {"base": _rate(bs), "cur": _rate(cs), "delta": _rate(cs) - _rate(bs), "n": len(bs)}
 
     if drop > crit:
         status = "critical"
@@ -80,10 +84,13 @@ def compare(cur: RunRecord, base: RunRecord, warn: float = 0.03, crit: float = 0
     elif drop > warn:
         status = "warning"
         reasons.append(f"Overall pass rate dropped {drop:.1%} (warning threshold {warn:.0%}).")
-    worst = min(per_cat.items(), key=lambda kv: kv[1]["delta"])
-    if status == "pass" and -worst[1]["delta"] > crit:
-        status = "warning"
-        reasons.append(f"Category '{worst[0]}' accuracy dropped {-worst[1]['delta']:.1%}.")
+    eligible = {k: v for k, v in per_cat.items() if v["n"] >= MIN_CATEGORY_N}
+    if status == "pass" and eligible:
+        worst = min(eligible.items(), key=lambda kv: kv[1]["delta"])
+        if -worst[1]["delta"] > crit:
+            status = "warning"
+            reasons.append(f"Intent '{worst[0]}' accuracy dropped {-worst[1]['delta']:.1%} "
+                           f"(on {worst[1]['n']} cases).")
 
     if not common:
         if status == "pass":

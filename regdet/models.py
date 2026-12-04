@@ -1,19 +1,21 @@
 """Typed data structures. Pydantic validates data so bad input fails loudly."""
 from __future__ import annotations
 
-from typing import Literal, Optional
+from typing import Optional
 
 from pydantic import BaseModel, Field
 
-CATEGORIES = ["billing", "technical", "account", "general"]
-Category = Literal["billing", "technical", "account", "general"]
+# Labels are NOT hard-coded. The valid label set comes from data/banking77/labels.json
+# (see regdet.io.load_labels) and is checked in regdet.classifier.classify.
+# Day 2 replaces this plain str with a validated runtime taxonomy object.
+Category = str
 
 
 class FewShot(BaseModel):
     """One worked example shown to the LLM inside the prompt."""
-    email: str
+    email: str            # the example text (field name kept so existing prompt YAML files still load)
     category: Category
-    summary: str
+    summary: str = ""
 
 
 class PromptConfig(BaseModel):
@@ -30,17 +32,15 @@ class PromptConfig(BaseModel):
 class ClassifierOutput(BaseModel):
     """The contract: what the LLM feature must return."""
     category: Category
-    summary: str
+    summary: str = ""     # BANKING77 has no reference summaries; kept optional for old prompts
 
 
-class GoldenCase(BaseModel):
-    """One human-verified test case."""
-    id: str
-    email: str
-    expected_category: Category
-    ideal_summary: str
-    expected_difficulty: Literal["easy", "medium", "hard"] = "easy"
-    notes: str = ""
+class Example(BaseModel):
+    """One BANKING77 evaluation example (a row of train/dev/test.jsonl)."""
+    id: str               # stable id from the ORIGINAL split, e.g. "train-00042"
+    text: str
+    label: int            # label id, index into labels.json
+    label_name: str
 
 
 class CaseResult(BaseModel):
@@ -50,7 +50,7 @@ class CaseResult(BaseModel):
     predicted_category: Optional[str] = None
     predicted_summary: str = ""
     passed: bool = False
-    judge_score: Optional[float] = None  # 1-5, from LLM-as-judge
+    judge_score: Optional[float] = None  # unused since BANKING77 (no reference summaries); kept for old run files
     latency_ms: float = 0.0
     tokens: int = 0
     error: Optional[str] = None
@@ -66,7 +66,7 @@ class RunRecord(BaseModel):
     timestamp: str
     results: list[CaseResult]
     status: str = "pass"
-    dataset_hash: str = ""   # fingerprint of the golden dataset used (empty in older files)
+    dataset_hash: str = ""   # fingerprint of the dataset used (empty in older files)
     partial: bool = False    # True when only some cases were run (--limit)
 
     @property

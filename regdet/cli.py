@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 
 from .compare import check_drift, compare, worst_status
 from .config import load_settings
-from .io import dataset_hash, load_dataset, load_prompt
+from .io import dataset_hash, load_dataset, load_labels, load_prompt
 from .models import RunRecord
 from .providers import get_provider
 from .report import inconclusive_md, render_html, slack_inconclusive, slack_text, summary_md
@@ -23,6 +23,8 @@ from .slack import send_slack
 from .store import previous_run, recent_runs, save_run
 
 EXIT_OK, EXIT_CRITICAL, EXIT_CONFIG, EXIT_INCONCLUSIVE = 0, 1, 2, 3
+
+DEFAULT_DATASET = "data/banking77/dev.jsonl"  # development split; the test split is for final evaluation only
 
 
 def _write(path: str, text: str) -> None:
@@ -47,6 +49,7 @@ def cmd_run(a) -> int:
     s = load_settings()
     cfg = load_prompt(a.prompt)
     dataset_version, cases = load_dataset(a.dataset)
+    labels = load_labels(a.dataset)
     fingerprint = dataset_hash(cases)  # fingerprint of the FULL dataset (before --limit)
     if a.limit:
         cases = cases[: a.limit]
@@ -54,7 +57,7 @@ def cmd_run(a) -> int:
     print(f"Running {len(cases)} cases | prompt={cfg.version} model={cfg.model} provider={provider.name}")
 
     now = datetime.now(timezone.utc)
-    results = asyncio.run(run_eval(provider, cfg, cases, s.judge_model, s.concurrency, s.use_judge))
+    results = asyncio.run(run_eval(provider, cfg, cases, labels, s.concurrency))
     run = RunRecord(run_id=f"{now:%Y%m%d-%H%M%S}-{cfg.version}", prompt_version=cfg.version,
                     model=cfg.model, provider=provider.name, dataset_version=dataset_version,
                     timestamp=now.isoformat(timespec="seconds"), results=results,
@@ -105,15 +108,15 @@ def cmd_run(a) -> int:
     # Step 5: outputs
     json_path = os.path.join(a.out, f"run_{run.run_id}.json")
     _write(json_path, run.model_dump_json(indent=2))
-    emails = {c.id: c.email for c in cases}
+    texts = {c.id: c.text for c in cases}
     html_path = os.path.join(a.out, f"report_{run.run_id}.html")
-    _write(html_path, render_html(run, cmp, hist, drift, emails))
+    _write(html_path, render_html(run, cmp, hist, drift, texts))
     md = summary_md(run, cmp, drift)
     _write(os.path.join(a.out, "summary.md"), md)
     _write(os.path.join(a.out, "latest.json"), run.model_dump_json(indent=2))
 
     print("\n" + md)
-    print(f"Avg judge score: {run.avg_judge:.2f}/5 | avg latency: {run.avg_latency_ms:.0f} ms | tokens: {run.total_tokens}")
+    print(f"Avg latency: {run.avg_latency_ms:.0f} ms | tokens: {run.total_tokens}")
     print(f"HTML report: {html_path}\nJSON: {json_path}")
     if not a.no_slack:
         send_slack(s.slack_webhook, slack_text(run, cmp, drift, s.report_url))
@@ -146,9 +149,9 @@ def main(argv=None) -> int:
     load_dotenv()
     p = argparse.ArgumentParser(prog="regdet", description="LLM regression detection")
     sub = p.add_subparsers(dest="cmd", required=True)
-    r = sub.add_parser("run", help="evaluate a prompt against the golden dataset")
+    r = sub.add_parser("run", help="evaluate a prompt against a BANKING77 split")
     r.add_argument("--prompt", required=True)
-    r.add_argument("--dataset", default="data/golden_dataset.json")
+    r.add_argument("--dataset", default=DEFAULT_DATASET)
     r.add_argument("--provider", choices=["mock", "openai"], default=os.getenv("PROVIDER", "mock"))
     r.add_argument("--baseline", default=None, help="baseline JSON (default: previous local run)")
     r.add_argument("--out", default="reports")

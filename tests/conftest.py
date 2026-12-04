@@ -76,11 +76,3 @@ class FailingProvider:
 
     async def chat(self, **kwargs):
         raise RuntimeError("AuthenticationError: Error code: 401 - Invalid API Key")
-
-
-class JudgeFailsProvider(MockProvider):
-    """Classification works, the judge call fails."""
-    async def chat(self, *, task, **kwargs):
-        if task == "judge":
-            raise RuntimeError("judge down")
-        return await super().chat(task=task, **kwargs)

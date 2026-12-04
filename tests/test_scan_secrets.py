@@ -80,11 +80,22 @@ def test_documentation_placeholders_are_not_flagged(repo, placeholder):
     assert scan.main(["--path", str(repo)]) == 0
 
 
-def test_not_a_git_repo_is_an_error(tmp_path, capsys):
+def test_not_a_git_repo_is_an_error(tmp_path, capsys, monkeypatch):
+    # Simulate Git reporting that the directory is not a repository.
+    # This keeps the test independent of the machine's Git configuration.
+    def mock_git(repo, *args):
+        return subprocess.CompletedProcess(
+            args=["git", *args],
+            returncode=128,
+            stdout="",
+            stderr="fatal: not a git repository",
+        )
+
+    monkeypatch.setattr(scan, "_git", mock_git)
+
     assert scan.main(["--path", str(tmp_path)]) == 2
     assert "not a git repository" in capsys.readouterr().out
-
-
+    
 def test_folder_inside_a_larger_repo_is_refused(repo, capsys):
     """Regression test: scanning a subfolder must not silently scan the parent repository."""
     commit(repo, "a.py", "print('x')\n")

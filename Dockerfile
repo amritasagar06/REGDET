@@ -5,7 +5,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY regdet ./regdet
 COPY prompts ./prompts
-COPY data/golden_dataset.json ./data/golden_dataset.json
+COPY data/banking77 ./data/banking77
 COPY baselines ./baselines
 # Config comes from environment variables at run time:
 #   OPENAI_API_KEY, SLACK_WEBHOOK_URL, WARN_THRESHOLD, CRIT_THRESHOLD, PROVIDER ...

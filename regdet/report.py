@@ -51,7 +51,7 @@ def render_html(run: RunRecord, cmp: Optional[Comparison], history, drift: dict,
     body = f"""
 <h1>LLM Regression Report <span class="badge" style="background:{color}">{run.status.upper()}</span></h1>
 <p class="meta">Prompt <b>{e(run.prompt_version)}</b> · model <b>{e(run.model)}</b> · provider {e(run.provider)} ·
-dataset v{e(run.dataset_version)} · {e(run.timestamp)} · run <code>{e(run.run_id)}</code></p>
+dataset {e(run.dataset_version)} · {e(run.timestamp)} · run <code>{e(run.run_id)}</code></p>
 """
     if run.errored:
         body += (f'<p class="bad">{run.errored} of {len(run.results)} case(s) got no usable answer '
@@ -78,7 +78,6 @@ dataset v{e(run.dataset_version)} · {e(run.timestamp)} · run <code>{e(run.run_
             body += row("Whole run (answered cases)", None, run.pass_rate, pct)
     else:
         body += row("Pass rate", None, run.pass_rate, pct)
-    body += row("Avg summary score (1-5)", None, run.avg_judge, lambda v: f"{v:.2f}")
     body += row("Avg latency (ms)", None, run.avg_latency_ms, lambda v: f"{v:.0f}")
     body += row("Total tokens", None, run.total_tokens, lambda v: f"{v:,.0f}")
     body += "</table>"
@@ -86,10 +85,16 @@ dataset v{e(run.dataset_version)} · {e(run.timestamp)} · run <code>{e(run.run_
         body += (f"<p>{len(cmp.regressions)} regressions · {len(cmp.improvements)} improvements · "
                  f"{cmp.n_compared} cases compared · sign-test p = {cmp.p_value:.3f} "
                  f"<small>(p &lt; 0.05 suggests a real change, not noise)</small></p>")
-        body += "<h2>Per-category accuracy</h2><table><tr><th>Category</th><th>Baseline</th><th>This run</th><th>Δ</th></tr>"
-        for cat, v in cmp.per_category.items():
-            body += f"<tr><td>{cat}</td><td>{v['base']:.0%}</td><td>{v['cur']:.0%}</td><td>{v['delta']:+.0%}</td></tr>"
-        body += "</table>"
+        worse = sorted((kv for kv in cmp.per_category.items() if kv[1]["delta"] < 0),
+                       key=lambda kv: kv[1]["delta"])
+        body += (f"<h2>Per-intent accuracy</h2><p>{len(worse)} of {len(cmp.per_category)} intents got worse"
+                 f"{' (showing the 15 largest drops)' if len(worse) > 15 else ''}.</p>")
+        if worse:
+            body += "<table><tr><th>Intent</th><th>Cases</th><th>Baseline</th><th>This run</th><th>Δ</th></tr>"
+            for cat, v in worse[:15]:
+                body += (f"<tr><td>{e(cat)}</td><td>{v['n']}</td><td>{v['base']:.0%}</td>"
+                         f"<td>{v['cur']:.0%}</td><td>{v['delta']:+.0%}</td></tr>")
+            body += "</table>"
         body += f"<h2>Regressions ({len(cmp.regressions)})</h2>"
         body += _case_table(cmp.regressions, emails)
         body += f"<h2>Improvements ({len(cmp.improvements)})</h2>"
@@ -106,7 +111,7 @@ th{background:#f6f8fa}.badge{color:#fff;padding:2px 10px;border-radius:12px;font
 def _case_table(pairs, emails) -> str:
     if not pairs:
         return "<p><i>None.</i></p>"
-    out = "<table><tr><th>Case</th><th>Expected</th><th>Email</th><th>Old output</th><th>New output</th></tr>"
+    out = "<table><tr><th>Case</th><th>Expected</th><th>Text</th><th>Old output</th><th>New output</th></tr>"
     for old, new in pairs:
         em = emails.get(new.case_id, "")
         out += (f"<tr><td>{e(new.case_id)}</td><td>{e(new.expected_category)}</td>"
@@ -140,17 +145,28 @@ def summary_md(run: RunRecord, cmp: Optional[Comparison], drift: dict) -> str:
 def slack_text(run: RunRecord, cmp: Optional[Comparison], drift: dict, url: str) -> str:
     head = {"pass": "PASS", "warning": "WARNING", "critical": "FAILED"}[run.status]
     t = f"{EMOJI[run.status]} *{head}* - prompt `{run.prompt_version}` ({run.model})\n"
+
     if cmp:
         scope = "" if cmp.n_compared == len(run.results) else f" (on {cmp.n_compared} compared cases)"
-        t += (f"{len(cmp.regressions)} regressions detected, accuracy {cmp.base_rate:.0%} -> {cmp.cur_rate:.0%}{scope}\n")
+        t += (
+            f"{len(cmp.regressions)} regressions detected, "
+            f"accuracy {cmp.base_rate:.0%} -> {cmp.cur_rate:.0%}{scope}\n"
+        )
+
+        if cmp.n_compared != len(run.results):
+            answered = len(run.results) - run.errored
+            t += (
+                f"Whole run: {run.pass_rate:.1%} over {answered} answered cases; "
+                f"only {cmp.n_compared} could be compared with the baseline.\n"
+            )
     else:
         t += f"First run, accuracy {run.pass_rate:.0%}\n"
+
     if drift.get("warning"):
         t += f"Slow drift: {drift['window']}-run avg {drift['avg']:.0%} below {drift['floor']:.0%}\n"
     if url:
         t += f"<{url}|Full diff report>"
     return t
-
 
 def inconclusive_md(run: RunRecord, max_rate: float) -> str:
     """PR-comment text when too many cases errored: we could not measure, so we claim nothing."""

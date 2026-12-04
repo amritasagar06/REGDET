@@ -1,4 +1,4 @@
-"""LLM providers. 'openai' makes real calls; 'mock' is a free fake for learning/CI.
+"""LLM providers. 'openai' makes real calls; 'mock' is a free deterministic fake (BANKING77) for tests/CI.
 
 Both expose the same method, so the rest of the code never cares which is used.
 """
@@ -10,8 +10,8 @@ import random
 import re
 import time
 from dataclasses import dataclass
-
-from .models import CATEGORIES
+from functools import lru_cache
+from pathlib import Path
 
 
 @dataclass
@@ -92,19 +92,30 @@ class OpenAIProvider:
         raise last
 
 
-# ---- Mock provider: a keyword-based fake "LLM" -------------------------------------------
-KEYWORDS = {
-    "billing": ["charge", "invoice", "refund", "payment", "bill", "price", "receipt",
-                "credit card", "subscription", "cost"],
-    "technical": ["crash", "error", "bug", "slow", "load", "freez", "not working",
-                  "doesn't work", "api", "spin"],
-    "account": ["password", "username", "profile", "locked", "delete my account",
-                "two-factor", "2fa", "email address", "login", "user"],
-}
+# ---- Mock provider: a deterministic fake "LLM" for BANKING77 ------------------------------
+# It answers with the dataset's gold label (looked up by text), so it is an ORACLE: a mock run says
+# nothing about real model quality, it only exercises the pipeline. With mock_noise = p it returns a
+# wrong-but-valid label for about a fraction p of the texts (chosen by hashing the text, so runs are
+# reproducible). This is how a "bad prompt" is simulated.
+DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "banking77"
 
 
-def _words(s: str) -> set[str]:
-    return set(re.findall(r"[a-z0-9']+", s.lower()))
+@lru_cache(maxsize=1)
+def _gold() -> tuple[list[str], dict[str, int]]:
+    with open(DATA_DIR / "labels.json", encoding="utf-8") as f:
+        labels = [item["name"] for item in sorted(json.load(f), key=lambda item: item["id"])]
+    lookup: dict[str, int] = {}
+    for split in ("train", "dev", "test"):
+        with open(DATA_DIR / f"{split}.jsonl", encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    row = json.loads(line)
+                    lookup[row["text"].strip()] = row["label"]
+    return labels, lookup
+
+
+def _h(s: str) -> int:
+    return int(hashlib.sha256(s.encode("utf-8")).hexdigest()[:12], 16)
 
 
 class MockProvider:
@@ -113,28 +124,20 @@ class MockProvider:
     async def chat(self, *, task, model, messages, temperature=0.0, mock_noise=0.0) -> LLMResponse:
         await asyncio.sleep(0.005)  # pretend network latency
         content = messages[-1]["content"]
-        if task == "judge":
-            d = json.loads(content)
-            a, b = _words(d["ideal"]), _words(d["candidate"])
-            jac = len(a & b) / len(a | b) if a | b else 0
-            score = round(1 + 4 * min(1.0, 2 * jac))
-            text = json.dumps({"score": score, "reason": "word overlap (mock)"})
-        else:
-            text = json.dumps(self._classify(content, mock_noise))
+        text = json.dumps(self._classify(content, mock_noise))
         return LLMResponse(text, len(content) // 4 + len(text) // 4)
 
     @staticmethod
-    def _classify(email: str, noise: float) -> dict:
-        low = email.lower()
-        scores = {c: sum(k in low for k in kws) for c, kws in KEYWORDS.items()}
-        best = max(scores, key=scores.get)
-        cat = best if scores[best] > 0 else "general"
-        # Simulate a degraded prompt: deterministically corrupt `noise` fraction of answers.
-        h = int(hashlib.md5((str(noise) + email).encode()).hexdigest(), 16) % 1000
-        if h < noise * 1000:
-            cat = CATEGORIES[(CATEGORIES.index(cat) + 1) % len(CATEGORIES)]
-        first = re.split(r"(?<=[.!?])\s+", email.strip())[0]
-        return {"category": cat, "summary": " ".join(first.split()[:20])}
+    def _classify(text: str, noise: float) -> dict:
+        labels, lookup = _gold()
+        text = text.strip()
+        true_idx = lookup.get(text)
+        if true_idx is None:  # unseen text: still deterministic
+            true_idx = _h(text) % len(labels)
+        idx = true_idx
+        if noise > 0 and _h(text + "|noise") / 16 ** 12 < noise:
+            idx = (true_idx + 1 + _h(text + "|wrong") % (len(labels) - 1)) % len(labels)
+        return {"category": labels[idx]}
 
 
 def get_provider(name: str):

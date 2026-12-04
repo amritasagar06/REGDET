@@ -32,3 +32,13 @@ def test_html_and_slack_mention_the_subset():
     html = render_html(cur, cmp, [], NODRIFT, {})
     assert "compared cases" in html and "Whole run" in html
     assert "(on 2 compared cases)" in slack_text(cur, cmp, NODRIFT, "")
+
+def test_slack_reports_whole_run_rate_for_subset_comparison():
+    cur, base = run(50), run(2)
+    cmp = compare(cur, base)
+
+    message = slack_text(cur, cmp, NODRIFT, "")
+
+    assert "accuracy 100% -> 100% (on 2 compared cases)" in message
+    assert "Whole run: 100.0% over 50 answered cases" in message
+    assert "only 2 could be compared with the baseline" in message
