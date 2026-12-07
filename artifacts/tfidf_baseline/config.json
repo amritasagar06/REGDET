@@ -1,0 +1,19 @@
+{
+  "version": "tfidf-logreg-v1",
+  "config": {
+    "ngram_range": [
+      1,
+      2
+    ],
+    "sublinear_tf": true,
+    "min_df": 1,
+    "C": 10.0,
+    "max_iter": 1000,
+    "seed": 42
+  },
+  "sklearn_version": "1.9.1",
+  "n_train": 8002,
+  "n_classes": 77,
+  "train_fingerprint": "62c20afea267c56604abf2de8b55dc9c1a7574a8d1688341fe91119cf2a3430d",
+  "trained_at": "2026-12-07T05:13:07.842443+00:00"
+}
