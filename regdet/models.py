@@ -3,12 +3,24 @@ from __future__ import annotations
 
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
-# Labels are NOT hard-coded. The valid label set comes from data/banking77/labels.json
-# (see regdet.io.load_labels) and is checked in regdet.classifier.classify.
-# Day 2 replaces this plain str with a validated runtime taxonomy object.
+from .taxonomy import Taxonomy
+
+# Labels are NOT hard-coded: the label set is a runtime Taxonomy loaded from
+# data/banking77/labels.json. ClassifierOutput is validated against it when a
+# taxonomy is passed via validation context.
 Category = str
+
+
+class InvalidInputError(ValueError):
+    """Input text is missing, not a string, or blank."""
+
+
+def validate_input_text(text: object) -> str:
+    if not isinstance(text, str) or not text.strip():
+        raise InvalidInputError("Input text must be a non-empty string")
+    return text
 
 
 class FewShot(BaseModel):
@@ -33,6 +45,16 @@ class ClassifierOutput(BaseModel):
     """The contract: what the LLM feature must return."""
     category: Category
     summary: str = ""     # BANKING77 has no reference summaries; kept optional for old prompts
+
+    @field_validator("category")
+    @classmethod
+    def _category_in_taxonomy(cls, value: str, info: ValidationInfo) -> str:
+        taxonomy = (info.context or {}).get("taxonomy")
+        if taxonomy is None:          # legacy callers without a taxonomy
+            return value
+        if not isinstance(taxonomy, Taxonomy):
+            raise ValueError("validation context 'taxonomy' must be a Taxonomy")
+        return taxonomy.validate_label(value)
 
 
 class Example(BaseModel):
