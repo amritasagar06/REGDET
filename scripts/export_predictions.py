@@ -1,0 +1,191 @@
+"""Run the LLM on a fixed stratified dev subset (resumable) and export paired
+PredictionSet files for TF-IDF and the LLM.
+
+  python scripts/export_predictions.py --limit 10      # smoke test (10 API calls)
+  python scripts/export_predictions.py                 # full subset (5 per intent = 385 calls)
+  python scripts/export_predictions.py --n-per-class 10 --min-interval 2.0
+
+Re-running resumes from reports/predictions/llm_dev_predictions.jsonl. Only dev data is used.
+"""
+import sys
+from pathlib import Path as _P
+
+sys.path.insert(0, str(_P(__file__).resolve().parents[1]))
+
+import argparse
+import hashlib
+import json
+import random
+import re
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+from regdet.evaluation.regression import INVALID, PredictionSet
+
+DEV = Path("data/banking77/dev.jsonl")
+LABELS = Path("data/banking77/labels.json")
+TFIDF_PREDS = Path("reports/tfidf_baseline_dev_predictions.jsonl")
+TFIDF_REPORT = Path("reports/tfidf_baseline_dev_report.json")
+OUT = Path("reports/predictions")
+DONE = {"ok", "invalid_output", "empty_input"}   # api_error records are retried on resume
+
+
+def read_jsonl(p: Path) -> list[dict]:
+    return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()]
+
+
+def safe(s: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]+", "_", s)
+
+
+def load_labels() -> list[str]:
+    items = json.loads(LABELS.read_text(encoding="utf-8"))
+    return [x["name"] for x in sorted(items, key=lambda x: x["id"])]
+
+
+def dev_fingerprint() -> str:
+    if TFIDF_REPORT.exists():
+        fp = json.loads(TFIDF_REPORT.read_text(encoding="utf-8")).get("dev_fingerprint")
+        if fp:
+            return fp
+    return hashlib.sha256(DEV.read_bytes()).hexdigest()
+
+
+def stratified_subset(dev: list[dict], n_per_class: int, seed: int) -> list[str]:
+    by_label = defaultdict(list)
+    for ex in dev:
+        by_label[ex["label_name"]].append(ex["id"])
+    rng = random.Random(seed)
+    chosen = set()
+    for name in sorted(by_label):
+        ids = by_label[name]
+        chosen.update(rng.sample(ids, min(n_per_class, len(ids))))
+    return [ex["id"] for ex in dev if ex["id"] in chosen]      # keep dev order
+
+
+def get_subset(dev, n_per_class, seed, fp) -> list[str]:
+    OUT.mkdir(parents=True, exist_ok=True)
+    f = OUT / "dev_subset_ids.json"
+    meta = {"seed": seed, "n_per_class": n_per_class, "dev_fingerprint": fp}
+    if f.exists():
+        old = json.loads(f.read_text(encoding="utf-8"))
+        if all(old.get(k) == v for k, v in meta.items()):
+            return old["ids"]
+    ids = stratified_subset(dev, n_per_class, seed)
+    f.write_text(json.dumps({**meta, "ids": ids}), encoding="utf-8")
+    return ids
+
+
+def percentile(xs, q):
+    return float(np.percentile(xs, q)) if xs else None
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--n-per-class", type=int, default=5)
+    ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument("--limit", type=int, help="max NEW API calls this invocation")
+    ap.add_argument("--min-interval", type=float, default=2.0, help="seconds between calls (rate limits)")
+    a = ap.parse_args()
+
+    try:
+        from dotenv import load_dotenv
+        load_dotenv()
+    except ImportError:
+        pass
+
+    labels = load_labels()
+    dev = read_jsonl(DEV)
+    dev_by_id = {ex["id"]: ex for ex in dev}
+    fp = dev_fingerprint()
+    subset = get_subset(dev, a.n_per_class, a.seed, fp)
+
+    ckpt = OUT / "llm_dev_predictions.jsonl"
+    recs: dict[str, dict] = {}
+    if ckpt.exists():
+        for r in read_jsonl(ckpt):
+            recs[r["example_id"]] = r                        # last record per id wins
+    todo = [i for i in subset if recs.get(i, {}).get("status") not in DONE]
+    if a.limit is not None:
+        todo = todo[: a.limit]
+    print(f"subset={len(subset)}  already done={len(subset) - len([i for i in subset if i not in recs or recs[i]['status'] not in DONE])}  "
+          f"to run now={len(todo)}")
+
+    if todo:
+        from regdet.systems.llm_classifier import LLMClassifier
+        clf = LLMClassifier.from_env(labels, min_interval_s=a.min_interval)
+        try:
+            with ckpt.open("a", encoding="utf-8") as fh:
+                for n, ex_id in enumerate(todo, 1):
+                    ex = dev_by_id[ex_id]
+                    pred = clf.classify(ex["text"])
+                    rec = {"example_id": ex_id, "true_label": ex["label_name"],
+                           "model": clf.model, "prompt_version": clf.prompt_version,
+                           **pred.to_dict()}
+                    fh.write(json.dumps(rec) + "\n")
+                    fh.flush()
+                    recs[ex_id] = rec
+                    if n % 10 == 0 or n == len(todo):
+                        print(f"  {n}/{len(todo)}  last status: {pred.status.value}")
+        except KeyboardInterrupt:
+            print("Interrupted - exporting what has been collected so far.")
+
+    final_ids = [i for i in subset if i in recs]
+    if not final_ids:
+        print("No LLM predictions yet; nothing to export.")
+        return 1
+    versions = {(recs[i]["model"], recs[i]["prompt_version"]) for i in final_ids}
+    if len(versions) != 1:
+        print(f"ERROR: checkpoint mixes model/prompt versions {versions}. "
+              f"Delete {ckpt} to start a clean run.", file=sys.stderr)
+        return 2
+    model, prompt_version = versions.pop()
+
+    tfidf = {r["example_id"]: r for r in read_jsonl(TFIDF_PREDS)}
+    missing = [i for i in final_ids if i not in tfidf]
+    if missing:
+        print(f"ERROR: {len(missing)} subset IDs missing from {TFIDF_PREDS}", file=sys.stderr)
+        return 2
+
+    set_fp = f"{fp[:16]}-{hashlib.sha256(','.join(final_ids).encode()).hexdigest()[:8]}"
+    y_true = [dev_by_id[i]["label_name"] for i in final_ids]
+    valid = set(labels)
+
+    def build(run_id, rows, label_key):
+        ok = [r["status"] == "ok" and r[label_key] in valid for r in rows]
+        yp = [r[label_key] if o else INVALID for r, o in zip(rows, ok)]
+        return PredictionSet(run_id, set_fp, labels, final_ids, y_true, yp, ok)
+
+    tf_rows = [tfidf[i] for i in final_ids]
+    llm_rows = [recs[i] for i in final_ids]
+    tf_set = build(safe(tf_rows[0].get("system", "tfidf")), tf_rows, "predicted_label")
+    llm_set = build(safe(f"llm-{model}-{prompt_version}"), llm_rows, "label")
+    tf_set.save(OUT / "tfidf_dev.json")
+    llm_set.save(OUT / "llm_dev.json")
+
+    lat = [r["latency_ms"] for r in llm_rows if r.get("latency_ms") is not None]
+    pt = [r["prompt_tokens"] for r in llm_rows if r.get("prompt_tokens") is not None]
+    ct = [r["completion_tokens"] for r in llm_rows if r.get("completion_tokens") is not None]
+    statuses = defaultdict(int)
+    for r in llm_rows:
+        statuses[r["status"]] += 1
+    summary = {"model": model, "prompt_version": prompt_version, "n_examples": len(final_ids),
+               "subset_fingerprint": set_fp, "status_counts": dict(statuses),
+               "total_retries": sum(max(r.get("attempts", 1) - 1, 0) for r in llm_rows),
+               "latency_ms_p50": percentile(lat, 50), "latency_ms_p95": percentile(lat, 95),
+               "prompt_tokens_total": sum(pt), "completion_tokens_total": sum(ct),
+               "n_with_token_usage": len(pt)}
+    (OUT / "llm_dev_run_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+
+    print(f"\nExported {len(final_ids)} paired examples -> {OUT}\\tfidf_dev.json, llm_dev.json")
+    print(json.dumps(summary, indent=2))
+    print("\nNext:\n  python scripts/regdet_compare.py --baseline reports/predictions/tfidf_dev.json "
+          "--candidate reports/predictions/llm_dev.json\n"
+          "  python scripts/validate_detector.py --base reports/predictions/tfidf_dev.json")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
