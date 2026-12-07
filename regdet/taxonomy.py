@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable
 
 
 class UnknownLabelError(ValueError):
@@ -34,11 +34,11 @@ class Taxonomy:
         object.__setattr__(self, "_by_lower", dict(zip(lowered, labels)))
 
     @classmethod
-    def from_names(cls, names: Iterable[str]) -> "Taxonomy":
+    def from_names(cls, names: Iterable[str]) -> Taxonomy:
         return cls(tuple(names))
 
     @classmethod
-    def from_json(cls, path: str | Path) -> "Taxonomy":
+    def from_json(cls, path: str | Path) -> Taxonomy:
         """Accepts: ["a", "b"], {"labels": [...]}, or [{"id": 0, "name": "a"}, ...] (Day 1 format)."""
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if isinstance(data, dict):

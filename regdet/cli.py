@@ -8,7 +8,7 @@ import asyncio
 import os
 import shutil
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from dotenv import load_dotenv
 
@@ -17,7 +17,13 @@ from .config import load_settings
 from .io import dataset_hash, load_dataset, load_labels, load_prompt
 from .models import RunRecord
 from .providers import get_provider
-from .report import inconclusive_md, render_html, slack_inconclusive, slack_text, summary_md
+from .report import (
+    inconclusive_md,
+    render_html,
+    slack_inconclusive,
+    slack_text,
+    summary_md,
+)
 from .runner import run_eval
 from .slack import send_slack
 from .store import previous_run, recent_runs, save_run
@@ -56,7 +62,7 @@ def cmd_run(a) -> int:
     provider = get_provider(a.provider)
     print(f"Running {len(cases)} cases | prompt={cfg.version} model={cfg.model} provider={provider.name}")
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     results = asyncio.run(run_eval(provider, cfg, cases, labels, s.concurrency))
     run = RunRecord(run_id=f"{now:%Y%m%d-%H%M%S}-{cfg.version}", prompt_version=cfg.version,
                     model=cfg.model, provider=provider.name, dataset_version=dataset_version,

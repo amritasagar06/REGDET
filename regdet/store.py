@@ -1,7 +1,6 @@
 """SQLite storage for run history (used for diffing against the last run and for drift)."""
 import os
 import sqlite3
-from typing import Optional
 
 from .models import CaseResult, RunRecord
 
@@ -35,7 +34,7 @@ def save_run(db: str, run: RunRecord) -> None:
                         r.tokens, r.error) for r in run.results])
 
 
-def previous_run(db: str, provider: str) -> Optional[RunRecord]:
+def previous_run(db: str, provider: str) -> RunRecord | None:
     """Most recent saved run for this provider (call BEFORE saving the current run)."""
     with _conn(db) as c:
         row = c.execute("SELECT run_id, prompt_version, model, provider, dataset_version, timestamp, status "

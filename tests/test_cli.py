@@ -4,8 +4,8 @@ import re
 import shutil
 
 import pytest
-
 from conftest import FailingProvider
+
 from regdet import cli
 from regdet.cli import main
 from regdet.store import previous_run
@@ -117,7 +117,7 @@ def test_bad_prompt_is_still_detected_as_critical(tmp_path, ds):
     bad = tmp_path / "bad.yaml"
     shutil.copy("prompts/v1.yaml", bad)
     text = bad.read_text(encoding="utf-8")
-    text = re.sub(r"^mock_noise:.*$", "mock_noise: 0.3", text, flags=re.M) if "mock_noise" in text \
+    text = re.sub(r"^mock_noise:.*$", "mock_noise: 0.3", text, flags=re.MULTILINE) if "mock_noise" in text \
         else text + "\nmock_noise: 0.3\n"
     bad.write_text(text, encoding="utf-8")
     code = main(["run", "--prompt", str(bad), "--provider", "mock", "--no-slack", "--baseline", str(base),

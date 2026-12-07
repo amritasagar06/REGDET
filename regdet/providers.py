@@ -30,11 +30,11 @@ def _backoff(attempt: int) -> float:
 
 def parse_json(text: str) -> dict:
     """Parse model output as JSON, tolerating ```json fences and extra text around the object."""
-    t = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M).strip()
+    t = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.MULTILINE).strip()
     try:
         return json.loads(t)
     except json.JSONDecodeError:
-        m = re.search(r"\{.*\}", t, re.S)
+        m = re.search(r"\{.*\}", t, re.DOTALL)
         if m:
             return json.loads(m.group(0))
         raise
@@ -80,7 +80,7 @@ class OpenAIProvider:
                 r = await self.client.chat.completions.create(**kwargs)
                 text = r.choices[0].message.content or ""
                 return LLMResponse(text, r.usage.total_tokens if r.usage else 0)
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:
                 last = e
                 status = getattr(e, "status_code", None)
                 if status == 400 and used_json:  # service may not support JSON mode: retry without it

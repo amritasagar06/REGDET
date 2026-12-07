@@ -8,7 +8,7 @@ DRIFT_FLOOR. After seeding, do one real run with DRIFT_FLOOR=0.92 to see the 'sl
 """
 import os
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -20,7 +20,7 @@ DB = "data/history.db"
 DATASET = "data/banking77/dev.jsonl"
 dataset_version, cases = load_dataset(DATASET)
 rates = [0.925, 0.925, 0.90, 0.90, 0.875, 0.875]
-now = datetime.now(timezone.utc)
+now = datetime.now(UTC)
 for i, rate in enumerate(rates):
     n_pass = round(rate * len(cases))
     results = [CaseResult(case_id=c.id, expected_category=c.label_name,

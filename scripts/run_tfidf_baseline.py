@@ -4,15 +4,20 @@ import argparse
 import hashlib
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from regdet.evaluation.eval_report import build_report, save_report
-from regdet.io import dataset_hash as compute_dataset_hash, load_dataset
+from regdet.io import dataset_hash as compute_dataset_hash
+from regdet.io import load_dataset
 from regdet.models import RunRecord
-from regdet.systems.tfidf_baseline import BASELINE_VERSION, TfidfBaseline, to_case_results
+from regdet.systems.tfidf_baseline import (
+    BASELINE_VERSION,
+    TfidfBaseline,
+    to_case_results,
+)
 from regdet.taxonomy import Taxonomy
 
 
@@ -53,7 +58,7 @@ def main() -> int:
     model.save(a.model_dir)
 
     records = model.predict(xdev, example_ids=ids, true_labels=ydev)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     run = RunRecord(
         run_id=now.strftime("%Y%m%d-%H%M%S") + "-tfidf",
         prompt_version=BASELINE_VERSION,   # no prompt; records the baseline version

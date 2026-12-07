@@ -37,7 +37,7 @@ def load_dataset(path: str) -> tuple[str, list[Example]]:
                 continue
             try:
                 cases.append(Example(**json.loads(line)))
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:
                 raise ValueError(f"{p}:{line_no}: bad dataset row ({e})") from e
     ids = [c.id for c in cases]
     dupes = {i for i in ids if ids.count(i) > 1}

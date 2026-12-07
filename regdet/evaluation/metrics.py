@@ -11,7 +11,7 @@ Rules:
 """
 from __future__ import annotations
 
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 from ..models import CaseResult
 from ..taxonomy import Taxonomy
@@ -24,7 +24,7 @@ _INVALID_OUTPUT_MARKERS = (
 )
 
 
-def failure_kind(error: Optional[str]) -> str:
+def failure_kind(error: str | None) -> str:
     """Classify a failed prediction: 'invalid_output', 'provider_error' or 'unknown_failure'."""
     if not error:
         return "unknown_failure"

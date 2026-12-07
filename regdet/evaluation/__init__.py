@@ -1,6 +1,6 @@
 from .metrics import compute_metrics, failure_kind
 
-__all__ = ["compute_metrics", "failure_kind", "build_report", "save_report"]
+__all__ = ["build_report", "compute_metrics", "failure_kind", "save_report"]
 
 
 def __getattr__(name):

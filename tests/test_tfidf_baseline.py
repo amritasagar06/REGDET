@@ -1,6 +1,6 @@
 import pytest
-from regdet.systems.tfidf_baseline import TfidfBaseline  # ADAPT import path
 
+from regdet.systems.tfidf_baseline import TfidfBaseline  # ADAPT import path
 
 TRAIN = [
     ("my card has not arrived", "card_arrival"),

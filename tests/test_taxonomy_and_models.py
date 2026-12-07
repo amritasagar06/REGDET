@@ -7,7 +7,12 @@ import pytest
 from pydantic import ValidationError
 
 from regdet.classifier import classify
-from regdet.models import ClassifierOutput, InvalidInputError, PromptConfig, validate_input_text
+from regdet.models import (
+    ClassifierOutput,
+    InvalidInputError,
+    PromptConfig,
+    validate_input_text,
+)
 from regdet.taxonomy import Taxonomy, UnknownLabelError
 
 LABELS_PATH = Path("data/banking77/labels.json")

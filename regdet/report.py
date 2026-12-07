@@ -1,7 +1,6 @@
 """Builds the HTML diff report, the markdown summary (PR comment) and the Slack message."""
 import html
 from collections import Counter
-from typing import Optional
 
 from .compare import Comparison
 from .models import RunRecord
@@ -45,7 +44,7 @@ def _cell(r) -> str:
             + (f'<br><small class="bad">{e(r.error)}</small>' if r.error else ""))
 
 
-def render_html(run: RunRecord, cmp: Optional[Comparison], history, drift: dict,
+def render_html(run: RunRecord, cmp: Comparison | None, history, drift: dict,
                 emails: dict[str, str]) -> str:
     color = COLORS[run.status]
     body = f"""
@@ -119,7 +118,7 @@ def _case_table(pairs, emails) -> str:
     return out + "</table>"
 
 
-def summary_md(run: RunRecord, cmp: Optional[Comparison], drift: dict) -> str:
+def summary_md(run: RunRecord, cmp: Comparison | None, drift: dict) -> str:
     """Markdown posted as the PR comment."""
     s = f"### {EMOJI[run.status]} Prompt regression check: {run.status.upper()}\n"
     s += f"Prompt `{run.prompt_version}` · model `{run.model}` · provider `{run.provider}`\n\n"
@@ -142,7 +141,7 @@ def summary_md(run: RunRecord, cmp: Optional[Comparison], drift: dict) -> str:
     return s
 
 
-def slack_text(run: RunRecord, cmp: Optional[Comparison], drift: dict, url: str) -> str:
+def slack_text(run: RunRecord, cmp: Comparison | None, drift: dict, url: str) -> str:
     head = {"pass": "PASS", "warning": "WARNING", "critical": "FAILED"}[run.status]
     t = f"{EMOJI[run.status]} *{head}* - prompt `{run.prompt_version}` ({run.model})\n"
 

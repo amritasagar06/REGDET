@@ -4,9 +4,8 @@ from __future__ import annotations
 import argparse
 import json
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Optional
 
 from ..models import RunRecord
 from ..taxonomy import Taxonomy
@@ -21,7 +20,7 @@ def build_report(run: RunRecord, taxonomy: Taxonomy, split: str) -> dict:
     """Metrics plus everything needed to know WHAT was evaluated."""
     report = {
         "schema_version": SCHEMA_VERSION,
-        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "run": {
             "run_id": run.run_id,
             "prompt_version": run.prompt_version,
@@ -57,7 +56,7 @@ def save_report(report: dict, out_dir: str | Path = "reports") -> Path:
     return path
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Compute an evaluation report from a saved run file.")
     ap.add_argument("--run", required=True, help="path to reports/run_*.json")
     ap.add_argument("--split", required=True, choices=["train", "dev", "test"],

@@ -1,20 +1,20 @@
 """The LLM feature under test: text in -> {category} out."""
 import json
-from typing import Optional, Sequence, Union
+from collections.abc import Sequence
 
 from .models import ClassifierOutput, PromptConfig, validate_input_text
 from .providers import parse_json
 from .taxonomy import Taxonomy, UnknownLabelError
 
 
-def _as_taxonomy(labels: Union[Taxonomy, Sequence[str], None]) -> Optional[Taxonomy]:
+def _as_taxonomy(labels: Taxonomy | Sequence[str] | None) -> Taxonomy | None:
     if labels is None or isinstance(labels, Taxonomy):
         return labels
     return Taxonomy.from_names(labels)
 
 
 async def classify(provider, cfg: PromptConfig, text: str,
-                   labels: Union[Taxonomy, Sequence[str], None] = None) -> tuple[ClassifierOutput, int]:
+                   labels: Taxonomy | Sequence[str] | None = None) -> tuple[ClassifierOutput, int]:
     """Classify one text.
 
     `labels` may be a Taxonomy or a list of names. When given, the full list is appended to the system

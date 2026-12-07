@@ -6,11 +6,11 @@ evaluator expects (see `Prediction` keys below).
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from time import perf_counter
-from typing import Sequence
 
 import joblib
 import sklearn
@@ -43,7 +43,7 @@ class TfidfBaseline:
         texts: Sequence[str],
         labels: Sequence[str],
         train_fingerprint: str | None = None,
-    ) -> "TfidfBaseline":
+    ) -> TfidfBaseline:
         if len(texts) != len(labels):
             raise ValueError("texts and labels must have the same length")
         if not texts:
@@ -81,7 +81,7 @@ class TfidfBaseline:
             "n_train": len(texts),
             "n_classes": len(self.pipeline.classes_),
             "train_fingerprint": train_fingerprint,
-            "trained_at": datetime.now(timezone.utc).isoformat(),
+            "trained_at": datetime.now(UTC).isoformat(),
         }
         return self
 
@@ -148,7 +148,7 @@ class TfidfBaseline:
         (out / "config.json").write_text(json.dumps(self.meta, indent=2), encoding="utf-8")
 
     @classmethod
-    def load(cls, in_dir: str | Path) -> "TfidfBaseline":
+    def load(cls, in_dir: str | Path) -> TfidfBaseline:
         d = Path(in_dir)
         meta = json.loads((d / "config.json").read_text(encoding="utf-8"))
         cfg = dict(meta["config"])
@@ -158,7 +158,7 @@ class TfidfBaseline:
         obj.meta = meta
         return obj
 
-from ..models import CaseResult  # noqa: E402
+from ..models import CaseResult
 
 
 def to_case_results(records: list[dict]) -> list[CaseResult]:

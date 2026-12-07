@@ -1,8 +1,8 @@
 import asyncio
 
 import pytest
-
 from conftest import FailingProvider
+
 from regdet.classifier import classify
 from regdet.io import load_dataset, load_labels
 from regdet.models import PromptConfig
@@ -70,7 +70,7 @@ def test_mock_noise_lowers_pass_rate_reproducibly():
     noisy_cfg = CFG.model_copy(update={"mock_noise": 0.5})
     noisy_a = asyncio.run(run_eval(MockProvider(), noisy_cfg, subset, LABELS))
     noisy_b = asyncio.run(run_eval(MockProvider(), noisy_cfg, subset, LABELS))
-    rate = lambda rs: sum(r.passed for r in rs) / len(rs)  # noqa: E731
+    rate = lambda rs: sum(r.passed for r in rs) / len(rs)
     assert rate(clean) >= 0.95
     assert rate(noisy_a) < 0.75
     assert [r.predicted_category for r in noisy_a] == [r.predicted_category for r in noisy_b]

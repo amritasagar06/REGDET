@@ -1,8 +1,6 @@
 """Typed data structures. Pydantic validates data so bad input fails loudly."""
 from __future__ import annotations
 
-from typing import Optional
-
 from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from .taxonomy import Taxonomy
@@ -69,13 +67,13 @@ class CaseResult(BaseModel):
     """What happened when one test case ran."""
     case_id: str
     expected_category: str
-    predicted_category: Optional[str] = None
+    predicted_category: str | None = None
     predicted_summary: str = ""
     passed: bool = False
-    judge_score: Optional[float] = None  # unused since BANKING77 (no reference summaries); kept for old run files
+    judge_score: float | None = None  # unused since BANKING77 (no reference summaries); kept for old run files
     latency_ms: float = 0.0
     tokens: int = 0
-    error: Optional[str] = None
+    error: str | None = None
 
 
 class RunRecord(BaseModel):
