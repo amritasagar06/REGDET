@@ -10,6 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from regdet.evaluation.eval_report import build_report, save_report
+from regdet.io import dataset_hash as compute_dataset_hash, load_dataset
 from regdet.models import RunRecord
 from regdet.systems.tfidf_baseline import BASELINE_VERSION, TfidfBaseline, to_case_results
 from regdet.taxonomy import Taxonomy
@@ -34,6 +35,7 @@ def main() -> int:
     d = Path(a.data_dir)
     taxonomy = Taxonomy.from_json(d / "labels.json")
     train, dev = read_jsonl(d / "train.jsonl"), read_jsonl(d / "dev.jsonl")
+    dataset_version, dev_cases = load_dataset(str(d / "dev.jsonl"))  # same loader/validation as LLM runs
 
     for name, rows in (("train", train), ("dev", dev)):
         bad = {r["label_name"] for r in rows if r["label_name"] not in taxonomy}
@@ -57,10 +59,10 @@ def main() -> int:
         prompt_version=BASELINE_VERSION,   # no prompt; records the baseline version
         model="tfidf-logreg",
         provider="local",
-        dataset_version="banking77-dev",
+        dataset_version=dataset_version,
         timestamp=now.isoformat(timespec="seconds"),
         results=to_case_results(records),
-        dataset_hash=sha256(d / "dev.jsonl")[:12],  # ADAPT if your LLM runs hash differently
+        dataset_hash=compute_dataset_hash(dev_cases),
     )
 
     rep_dir = Path(a.reports_dir)
