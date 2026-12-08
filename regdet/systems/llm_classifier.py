@@ -77,6 +77,13 @@ def is_transient(exc: Exception) -> bool:
     return isinstance(exc, openai.APIStatusError) and exc.status_code >= 500
 
 
+def is_unusable_generation(exc: Exception) -> bool:
+    """Provider rejected the model's own output as not valid JSON (HTTP 400). The model
+    answered badly; this is a model-output failure, not a provider outage."""
+    msg = str(exc).lower()
+    return isinstance(exc, openai.BadRequestError) and "failed to" in msg and "json" in msg
+
+
 def load_prompt_template(path: Path = DEFAULT_PROMPT_PATH) -> str:
     return Path(path).read_text(encoding="utf-8")
 
@@ -176,6 +183,13 @@ class LLMClassifier:
                 if is_transient(exc) and attempts <= self.max_retries:
                     self._sleep(self._backoff(attempts))
                     continue
+                if is_unusable_generation(exc):
+                    body = getattr(exc, "body", None)
+                    return LLMPrediction(
+                        text, None, PredictionStatus.INVALID_OUTPUT,
+                        f"{type(exc).__name__}: {str(exc)[:200]}", attempts, latency,
+                        None, None, str(body)[:1000] if body else None,
+                    )
                 return LLMPrediction(
                     text, None, PredictionStatus.API_ERROR,
                     f"{type(exc).__name__}: {str(exc)[:200]}", attempts, latency,
