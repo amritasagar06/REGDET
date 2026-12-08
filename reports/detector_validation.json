@@ -1,0 +1,95 @@
+{
+  "base_run": "tfidf-logreg-v1",
+  "synthetic": false,
+  "n_seeds": 20,
+  "config": {
+    "warn_delta": 0.01,
+    "fail_delta": 0.03,
+    "confidence": 0.95,
+    "n_bootstrap": 500,
+    "seed": 42,
+    "min_examples": 200,
+    "max_failure_rate": 0.05,
+    "per_class_drop": 0.15,
+    "per_class_min_support": 5
+  },
+  "scenarios": {
+    "A/A identical": {
+      "n_runs": 20,
+      "status_counts": {
+        "PASS": 20,
+        "WARNING": 0,
+        "FAILED": 0,
+        "INCONCLUSIVE": 0
+      },
+      "mean_delta_macro_f1": 0.0,
+      "min_delta_macro_f1": 0.0
+    },
+    "A/A symmetric noise 1%": {
+      "n_runs": 20,
+      "status_counts": {
+        "PASS": 20,
+        "WARNING": 0,
+        "FAILED": 0,
+        "INCONCLUSIVE": 0
+      },
+      "mean_delta_macro_f1": -0.00028633703958379496,
+      "min_delta_macro_f1": -0.0014115754375494394
+    },
+    "random degrade 1%": {
+      "n_runs": 20,
+      "status_counts": {
+        "PASS": 3,
+        "WARNING": 17,
+        "FAILED": 0,
+        "INCONCLUSIVE": 0
+      },
+      "mean_delta_macro_f1": -0.010496584944636905,
+      "min_delta_macro_f1": -0.011815745581979398
+    },
+    "random degrade 2%": {
+      "n_runs": 20,
+      "status_counts": {
+        "PASS": 0,
+        "WARNING": 20,
+        "FAILED": 0,
+        "INCONCLUSIVE": 0
+      },
+      "mean_delta_macro_f1": -0.021510077224362944,
+      "min_delta_macro_f1": -0.023615561927250228
+    },
+    "random degrade 5%": {
+      "n_runs": 20,
+      "status_counts": {
+        "PASS": 0,
+        "WARNING": 0,
+        "FAILED": 20,
+        "INCONCLUSIVE": 0
+      },
+      "mean_delta_macro_f1": -0.05039628120796953,
+      "min_delta_macro_f1": -0.054517776595698675
+    },
+    "random degrade 10%": {
+      "n_runs": 20,
+      "status_counts": {
+        "PASS": 0,
+        "WARNING": 0,
+        "FAILED": 20,
+        "INCONCLUSIVE": 0
+      },
+      "mean_delta_macro_f1": -0.10016063662167558,
+      "min_delta_macro_f1": -0.10382301681002981
+    },
+    "targeted: 10 intents x 50% broken": {
+      "n_runs": 20,
+      "status_counts": {
+        "PASS": 0,
+        "WARNING": 0,
+        "FAILED": 20,
+        "INCONCLUSIVE": 0
+      },
+      "mean_delta_macro_f1": -0.06077828736919646,
+      "min_delta_macro_f1": -0.077833782379237
+    }
+  }
+}
