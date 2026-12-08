@@ -102,6 +102,7 @@ class LLMClassifier:
         max_tokens: int = 512,  # reasoning models spend hidden tokens before the JSON answer
         min_interval_s: float = 0.0,
         sleep: Callable[[float], None] = time.sleep,
+        json_mode: bool = True,
     ):
         if not labels:
             raise ValueError("labels must not be empty")
@@ -120,6 +121,7 @@ class LLMClassifier:
         self.min_interval_s = min_interval_s
         self._sleep = sleep
         self._last_call = 0.0
+        self.json_mode = json_mode
 
     @classmethod
     def from_env(cls, labels: Sequence[str], **kwargs) -> LLMClassifier:
@@ -173,7 +175,7 @@ class LLMClassifier:
                     messages=self._messages(text),
                     temperature=0,
                     max_tokens=self.max_tokens,
-                    response_format={"type": "json_object"},
+                    **({"response_format": {"type": "json_object"}} if self.json_mode else {}),
                     timeout=self.timeout_s,
                 )
                 latency = (time.perf_counter() - t0) * 1000

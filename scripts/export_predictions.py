@@ -5,7 +5,10 @@ PredictionSet files for TF-IDF and the LLM.
   python scripts/export_predictions.py                 # full subset (5 per intent = 385 calls)
   python scripts/export_predictions.py --n-per-class 10 --min-interval 2.0
 
-Re-running resumes from reports/predictions/llm_dev_predictions.jsonl. Only dev data is used.
+Re-running resumes from reports/predictions/llm_dev_predictions<_tag>.jsonl. Only dev data is used.
+
+  --tag run2          separate checkpoint/outputs (llm_dev_run2.json) for a repeat run
+  --no-json-mode      call the API without response_format=json_object (needs json_mode patch)
 """
 import sys
 from pathlib import Path as _P
@@ -88,6 +91,10 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--limit", type=int, help="max NEW API calls this invocation")
     ap.add_argument("--min-interval", type=float, default=2.0, help="seconds between calls (rate limits)")
+    ap.add_argument("--max-consecutive-errors", type=int, default=5,
+                    help="stop the run after this many api_errors in a row (quota/outage guard)")
+    ap.add_argument("--tag", default="", help="suffix for a separate run, e.g. run2 or nojson")
+    ap.add_argument("--no-json-mode", action="store_true", help="disable provider JSON mode")
     a = ap.parse_args()
 
     try:
@@ -102,7 +109,8 @@ def main() -> int:
     fp = dev_fingerprint()
     subset = get_subset(dev, a.n_per_class, a.seed, fp)
 
-    ckpt = OUT / "llm_dev_predictions.jsonl"
+    sfx = f"_{safe(a.tag)}" if a.tag else ""
+    ckpt = OUT / f"llm_dev_predictions{sfx}.jsonl"
     recs: dict[str, dict] = {}
     if ckpt.exists():
         for r in read_jsonl(ckpt):
@@ -115,7 +123,9 @@ def main() -> int:
 
     if todo:
         from regdet.systems.llm_classifier import LLMClassifier
-        clf = LLMClassifier.from_env(labels, min_interval_s=a.min_interval)
+        extra = {"json_mode": False} if a.no_json_mode else {}
+        clf = LLMClassifier.from_env(labels, min_interval_s=a.min_interval, **extra)
+        consecutive, aborted = 0, False
         try:
             with ckpt.open("a", encoding="utf-8") as fh:
                 for n, ex_id in enumerate(todo, 1):
@@ -123,14 +133,24 @@ def main() -> int:
                     pred = clf.classify(ex["text"])
                     rec = {"example_id": ex_id, "true_label": ex["label_name"],
                            "model": clf.model, "prompt_version": clf.prompt_version,
-                           **pred.to_dict()}
+                           "json_mode": not a.no_json_mode, **pred.to_dict()}
                     fh.write(json.dumps(rec) + "\n")
                     fh.flush()
                     recs[ex_id] = rec
                     if n % 10 == 0 or n == len(todo):
                         print(f"  {n}/{len(todo)}  last status: {pred.status.value}")
+                    consecutive = consecutive + 1 if pred.status.value == "api_error" else 0
+                    if consecutive >= a.max_consecutive_errors:
+                        aborted = True
+                        print(f"\nSTOPPED: {consecutive} api_errors in a row. Last error:\n  {pred.error}\n"
+                              "Likely a rate/daily-token limit or an outage. Nothing was exported; "
+                              "re-run the same command later to resume.", file=sys.stderr)
+                        break
         except KeyboardInterrupt:
             print("Interrupted - exporting what has been collected so far.")
+
+    if todo and aborted:
+        return 4
 
     final_ids = [i for i in subset if i in recs]
     if not final_ids:
@@ -161,9 +181,10 @@ def main() -> int:
     tf_rows = [tfidf[i] for i in final_ids]
     llm_rows = [recs[i] for i in final_ids]
     tf_set = build(safe(tf_rows[0].get("system", "tfidf")), tf_rows, "predicted_label")
-    llm_set = build(safe(f"llm-{model}-{prompt_version}"), llm_rows, "label")
+    run_name = f"llm-{model}-{prompt_version}" + (f"-{a.tag}" if a.tag else "")
+    llm_set = build(safe(run_name), llm_rows, "label")
     tf_set.save(OUT / "tfidf_dev.json")
-    llm_set.save(OUT / "llm_dev.json")
+    llm_set.save(OUT / f"llm_dev{sfx}.json")
 
     lat = [r["latency_ms"] for r in llm_rows if r.get("latency_ms") is not None]
     pt = [r["prompt_tokens"] for r in llm_rows if r.get("prompt_tokens") is not None]
@@ -171,18 +192,19 @@ def main() -> int:
     statuses = defaultdict(int)
     for r in llm_rows:
         statuses[r["status"]] += 1
-    summary = {"model": model, "prompt_version": prompt_version, "n_examples": len(final_ids),
+    json_modes = sorted({str(r.get("json_mode", True)) for r in llm_rows})
+    summary = {"tag": a.tag or None, "json_mode": json_modes, "model": model, "prompt_version": prompt_version, "n_examples": len(final_ids),
                "subset_fingerprint": set_fp, "status_counts": dict(statuses),
                "total_retries": sum(max(r.get("attempts", 1) - 1, 0) for r in llm_rows),
                "latency_ms_p50": percentile(lat, 50), "latency_ms_p95": percentile(lat, 95),
                "prompt_tokens_total": sum(pt), "completion_tokens_total": sum(ct),
                "n_with_token_usage": len(pt)}
-    (OUT / "llm_dev_run_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    (OUT / f"llm_dev_run_summary{sfx}.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
-    print(f"\nExported {len(final_ids)} paired examples -> {OUT}\\tfidf_dev.json, llm_dev.json")
+    print(f"\nExported {len(final_ids)} paired examples -> {OUT}\\tfidf_dev.json, llm_dev{sfx}.json")
     print(json.dumps(summary, indent=2))
     print("\nNext:\n  python scripts/regdet_compare.py --baseline reports/predictions/tfidf_dev.json "
-          "--candidate reports/predictions/llm_dev.json\n"
+          f"--candidate reports/predictions/llm_dev{sfx}.json\n"
           "  python scripts/validate_detector.py --base reports/predictions/tfidf_dev.json")
     return 0
 
