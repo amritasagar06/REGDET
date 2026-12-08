@@ -1,0 +1,193 @@
+{
+  "valid_in_both_result": {
+    "status": "PASS",
+    "reason": "macro-F1 delta +0.0109 is within tolerance (warn at -0.01)",
+    "baseline_run": "llm-openai_gpt-oss-20b-788bfd5e",
+    "candidate_run": "llm-openai_gpt-oss-20b-788bfd5e-run2",
+    "dataset_fingerprint": "05dcd0eefbbe36a3-validboth295",
+    "n_examples": 295,
+    "baseline_macro_f1": 0.7513885104794196,
+    "candidate_macro_f1": 0.7623220214129306,
+    "delta_macro_f1": 0.010933510933511026,
+    "ci_low": -0.007947775528944444,
+    "ci_high": 0.015275822450192246,
+    "confidence": 0.95,
+    "baseline_accuracy": 0.847457627118644,
+    "candidate_accuracy": 0.847457627118644,
+    "delta_accuracy": 0.0,
+    "mcnemar_p": 1.0,
+    "baseline_failure_rate": 0.0,
+    "candidate_failure_rate": 0.0,
+    "per_class_regressions": [],
+    "config": {
+      "warn_delta": 0.01,
+      "fail_delta": 0.03,
+      "confidence": 0.95,
+      "n_bootstrap": 2000,
+      "seed": 42,
+      "min_examples": 200,
+      "max_failure_rate": 0.05,
+      "per_class_drop": 0.15,
+      "per_class_min_support": 5
+    }
+  },
+  "run_a": "llm-openai_gpt-oss-20b-788bfd5e",
+  "run_b": "llm-openai_gpt-oss-20b-788bfd5e-run2",
+  "n_examples": 385,
+  "identical_predictions": 309,
+  "identical_rate": 0.8025974025974026,
+  "identical_rate_when_both_valid": 0.9898305084745763,
+  "valid_in_one_run_only": 73,
+  "result": {
+    "status": "INCONCLUSIVE",
+    "reason": "failure/invalid rate too high (baseline 4.4%, candidate 23.4%, limit 5.0%); metrics are not a reliable quality signal",
+    "baseline_run": "llm-openai_gpt-oss-20b-788bfd5e",
+    "candidate_run": "llm-openai_gpt-oss-20b-788bfd5e-run2",
+    "dataset_fingerprint": "05dcd0eefbbe36a3-common385",
+    "n_examples": 385,
+    "baseline_macro_f1": 0.8128004030601432,
+    "candidate_macro_f1": 0.6775044580239384,
+    "delta_macro_f1": -0.1352959450362048,
+    "ci_low": -0.16196982512013083,
+    "ci_high": -0.10650550884694396,
+    "confidence": 0.95,
+    "baseline_accuracy": 0.8051948051948052,
+    "candidate_accuracy": 0.6493506493506493,
+    "delta_accuracy": -0.1558441558441559,
+    "mcnemar_p": 2.7321894746634712e-17,
+    "baseline_failure_rate": 0.04415584415584417,
+    "candidate_failure_rate": 0.23376623376623373,
+    "per_class_regressions": [
+      {
+        "label": "activate_my_card",
+        "baseline_f1": 0.9090909090909091,
+        "candidate_f1": 0.0,
+        "delta": -0.9090909090909091,
+        "support": 5
+      },
+      {
+        "label": "exchange_charge",
+        "baseline_f1": 0.9090909090909091,
+        "candidate_f1": 0.0,
+        "delta": -0.9090909090909091,
+        "support": 5
+      },
+      {
+        "label": "card_about_to_expire",
+        "baseline_f1": 0.8888888888888888,
+        "candidate_f1": 0.0,
+        "delta": -0.8888888888888888,
+        "support": 5
+      },
+      {
+        "label": "virtual_card_not_working",
+        "baseline_f1": 0.8888888888888888,
+        "candidate_f1": 0.0,
+        "delta": -0.8888888888888888,
+        "support": 5
+      },
+      {
+        "label": "cash_withdrawal_not_recognised",
+        "baseline_f1": 0.75,
+        "candidate_f1": 0.0,
+        "delta": -0.75,
+        "support": 5
+      },
+      {
+        "label": "country_support",
+        "baseline_f1": 1.0,
+        "candidate_f1": 0.3333333333333333,
+        "delta": -0.6666666666666667,
+        "support": 5
+      },
+      {
+        "label": "top_up_by_card_charge",
+        "baseline_f1": 1.0,
+        "candidate_f1": 0.3333333333333333,
+        "delta": -0.6666666666666667,
+        "support": 5
+      },
+      {
+        "label": "verify_my_identity",
+        "baseline_f1": 0.8333333333333334,
+        "candidate_f1": 0.25,
+        "delta": -0.5833333333333334,
+        "support": 5
+      },
+      {
+        "label": "balance_not_updated_after_bank_transfer",
+        "baseline_f1": 0.5714285714285714,
+        "candidate_f1": 0.0,
+        "delta": -0.5714285714285714,
+        "support": 5
+      },
+      {
+        "label": "wrong_exchange_rate_for_cash_withdrawal",
+        "baseline_f1": 0.5714285714285714,
+        "candidate_f1": 0.0,
+        "delta": -0.5714285714285714,
+        "support": 5
+      },
+      {
+        "label": "apple_pay_or_google_pay",
+        "baseline_f1": 0.8888888888888888,
+        "candidate_f1": 0.3333333333333333,
+        "delta": -0.5555555555555556,
+        "support": 5
+      },
+      {
+        "label": "get_disposable_virtual_card",
+        "baseline_f1": 0.8888888888888888,
+        "candidate_f1": 0.3333333333333333,
+        "delta": -0.5555555555555556,
+        "support": 5
+      },
+      {
+        "label": "cash_withdrawal_charge",
+        "baseline_f1": 0.8333333333333334,
+        "candidate_f1": 0.3333333333333333,
+        "delta": -0.5,
+        "support": 5
+      },
+      {
+        "label": "top_up_failed",
+        "baseline_f1": 0.7142857142857143,
+        "candidate_f1": 0.2222222222222222,
+        "delta": -0.4920634920634921,
+        "support": 5
+      },
+      {
+        "label": "top_up_by_cash_or_cheque",
+        "baseline_f1": 0.8333333333333334,
+        "candidate_f1": 0.4444444444444444,
+        "delta": -0.38888888888888895,
+        "support": 5
+      },
+      {
+        "label": "order_physical_card",
+        "baseline_f1": 0.5454545454545454,
+        "candidate_f1": 0.25,
+        "delta": -0.2954545454545454,
+        "support": 5
+      },
+      {
+        "label": "getting_virtual_card",
+        "baseline_f1": 0.5714285714285714,
+        "candidate_f1": 0.3333333333333333,
+        "delta": -0.23809523809523808,
+        "support": 5
+      }
+    ],
+    "config": {
+      "warn_delta": 0.01,
+      "fail_delta": 0.03,
+      "confidence": 0.95,
+      "n_bootstrap": 2000,
+      "seed": 42,
+      "min_examples": 200,
+      "max_failure_rate": 0.05,
+      "per_class_drop": 0.15,
+      "per_class_min_support": 5
+    }
+  }
+}
