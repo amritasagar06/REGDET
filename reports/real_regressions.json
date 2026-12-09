@@ -1,0 +1,859 @@
+{
+  "baseline": "tfidf-logreg-v1",
+  "n_examples": 2001,
+  "dev_fingerprint": "05dcd0eefbbe36a3d83ba1db9e0065b4138844179b6ed2af0c40a60c00239817",
+  "config": {
+    "warn_delta": 0.01,
+    "fail_delta": 0.03,
+    "confidence": 0.95,
+    "n_bootstrap": 2000,
+    "seed": 42,
+    "min_examples": 200,
+    "max_failure_rate": 0.05,
+    "per_class_drop": 0.15,
+    "per_class_min_support": 5
+  },
+  "results": [
+    {
+      "scenario": "control: identical retrain",
+      "status": "PASS",
+      "reason": "macro-F1 delta +0.0000 is within tolerance (warn at -0.01)",
+      "baseline_run": "tfidf-logreg-v1",
+      "candidate_run": "control_identical_retrain",
+      "dataset_fingerprint": "05dcd0eefbbe36a3-fulldev2001",
+      "n_examples": 2001,
+      "baseline_macro_f1": 0.8718660771032272,
+      "candidate_macro_f1": 0.8718660771032272,
+      "delta_macro_f1": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "confidence": 0.95,
+      "baseline_accuracy": 0.8770614692653673,
+      "candidate_accuracy": 0.8770614692653673,
+      "delta_accuracy": 0.0,
+      "mcnemar_p": 1.0,
+      "baseline_failure_rate": 0.0,
+      "candidate_failure_rate": 0.0,
+      "per_class_regressions": [],
+      "config": {
+        "warn_delta": 0.01,
+        "fail_delta": 0.03,
+        "confidence": 0.95,
+        "n_bootstrap": 2000,
+        "seed": 42,
+        "min_examples": 200,
+        "max_failure_rate": 0.05,
+        "per_class_drop": 0.15,
+        "per_class_min_support": 5
+      }
+    },
+    {
+      "scenario": "unigrams only",
+      "status": "PASS",
+      "reason": "macro-F1 delta +0.0001 is within tolerance (warn at -0.01)",
+      "baseline_run": "tfidf-logreg-v1",
+      "candidate_run": "unigrams_only",
+      "dataset_fingerprint": "05dcd0eefbbe36a3-fulldev2001",
+      "n_examples": 2001,
+      "baseline_macro_f1": 0.8718660771032272,
+      "candidate_macro_f1": 0.8720028047496483,
+      "delta_macro_f1": 0.000136727646421142,
+      "ci_low": -0.012125880599173309,
+      "ci_high": 0.01119776926678241,
+      "confidence": 0.95,
+      "baseline_accuracy": 0.8770614692653673,
+      "candidate_accuracy": 0.8755622188905547,
+      "delta_accuracy": -0.0014992503748125774,
+      "mcnemar_p": 0.8453703188825519,
+      "baseline_failure_rate": 0.0,
+      "candidate_failure_rate": 0.0,
+      "per_class_regressions": [],
+      "config": {
+        "warn_delta": 0.01,
+        "fail_delta": 0.03,
+        "confidence": 0.95,
+        "n_bootstrap": 2000,
+        "seed": 42,
+        "min_examples": 200,
+        "max_failure_rate": 0.05,
+        "per_class_drop": 0.15,
+        "per_class_min_support": 5
+      }
+    },
+    {
+      "scenario": "min_df=5",
+      "status": "PASS",
+      "reason": "macro-F1 delta -0.0040 is within tolerance (warn at -0.01)",
+      "baseline_run": "tfidf-logreg-v1",
+      "candidate_run": "min_df5",
+      "dataset_fingerprint": "05dcd0eefbbe36a3-fulldev2001",
+      "n_examples": 2001,
+      "baseline_macro_f1": 0.8718660771032272,
+      "candidate_macro_f1": 0.8678234177439053,
+      "delta_macro_f1": -0.0040426593593219096,
+      "ci_low": -0.012982842778357154,
+      "ci_high": 0.004593118354978194,
+      "confidence": 0.95,
+      "baseline_accuracy": 0.8770614692653673,
+      "candidate_accuracy": 0.8710644677661169,
+      "delta_accuracy": -0.005997001499250421,
+      "mcnemar_p": 0.18821620302302766,
+      "baseline_failure_rate": 0.0,
+      "candidate_failure_rate": 0.0,
+      "per_class_regressions": [],
+      "config": {
+        "warn_delta": 0.01,
+        "fail_delta": 0.03,
+        "confidence": 0.95,
+        "n_bootstrap": 2000,
+        "seed": 42,
+        "min_examples": 200,
+        "max_failure_rate": 0.05,
+        "per_class_drop": 0.15,
+        "per_class_min_support": 5
+      }
+    },
+    {
+      "scenario": "strong regularisation (C=0.1)",
+      "status": "FAILED",
+      "reason": "macro-F1 dropped 0.2597 (>= 0.03) and the 95% CI upper bound -0.2408 is below 0",
+      "baseline_run": "tfidf-logreg-v1",
+      "candidate_run": "strong_regularisation_C0.1",
+      "dataset_fingerprint": "05dcd0eefbbe36a3-fulldev2001",
+      "n_examples": 2001,
+      "baseline_macro_f1": 0.8718660771032272,
+      "candidate_macro_f1": 0.6121707226386358,
+      "delta_macro_f1": -0.25969535446459135,
+      "ci_low": -0.28170324142622843,
+      "ci_high": -0.24076057615487148,
+      "confidence": 0.95,
+      "baseline_accuracy": 0.8770614692653673,
+      "candidate_accuracy": 0.665167416291854,
+      "delta_accuracy": -0.21189405297351327,
+      "mcnemar_p": 5.269181325587794e-99,
+      "baseline_failure_rate": 0.0,
+      "candidate_failure_rate": 0.0,
+      "per_class_regressions": [
+        {
+          "label": "card_swallowed",
+          "baseline_f1": 0.9166666666666666,
+          "candidate_f1": 0.0,
+          "delta": -0.9166666666666666,
+          "support": 12
+        },
+        {
+          "label": "compromised_card",
+          "baseline_f1": 0.7878787878787878,
+          "candidate_f1": 0.0,
+          "delta": -0.7878787878787878,
+          "support": 17
+        },
+        {
+          "label": "lost_or_stolen_card",
+          "baseline_f1": 0.7777777777777778,
+          "candidate_f1": 0.0,
+          "delta": -0.7777777777777778,
+          "support": 16
+        },
+        {
+          "label": "topping_up_by_card",
+          "baseline_f1": 0.7727272727272727,
+          "candidate_f1": 0.0,
+          "delta": -0.7727272727272727,
+          "support": 21
+        },
+        {
+          "label": "card_acceptance",
+          "baseline_f1": 0.7272727272727273,
+          "candidate_f1": 0.0,
+          "delta": -0.7272727272727273,
+          "support": 12
+        },
+        {
+          "label": "contactless_not_working",
+          "baseline_f1": 0.7272727272727273,
+          "candidate_f1": 0.0,
+          "delta": -0.7272727272727273,
+          "support": 7
+        },
+        {
+          "label": "virtual_card_not_working",
+          "baseline_f1": 0.6666666666666666,
+          "candidate_f1": 0.0,
+          "delta": -0.6666666666666666,
+          "support": 8
+        },
+        {
+          "label": "card_delivery_estimate",
+          "baseline_f1": 0.8780487804878049,
+          "candidate_f1": 0.24,
+          "delta": -0.6380487804878049,
+          "support": 22
+        },
+        {
+          "label": "card_not_working",
+          "baseline_f1": 0.7083333333333334,
+          "candidate_f1": 0.08695652173913043,
+          "delta": -0.6213768115942029,
+          "support": 22
+        },
+        {
+          "label": "atm_support",
+          "baseline_f1": 0.875,
+          "candidate_f1": 0.2857142857142857,
+          "delta": -0.5892857142857143,
+          "support": 17
+        },
+        {
+          "label": "top_up_by_bank_transfer_charge",
+          "baseline_f1": 0.8780487804878049,
+          "candidate_f1": 0.37037037037037035,
+          "delta": -0.5076784101174345,
+          "support": 22
+        },
+        {
+          "label": "receiving_money",
+          "baseline_f1": 0.9142857142857143,
+          "candidate_f1": 0.4166666666666667,
+          "delta": -0.49761904761904757,
+          "support": 19
+        },
+        {
+          "label": "transfer_fee_charged",
+          "baseline_f1": 0.8923076923076924,
+          "candidate_f1": 0.42857142857142855,
+          "delta": -0.4637362637362638,
+          "support": 34
+        },
+        {
+          "label": "card_payment_fee_charged",
+          "baseline_f1": 0.8533333333333334,
+          "candidate_f1": 0.4489795918367347,
+          "delta": -0.4043537414965987,
+          "support": 38
+        },
+        {
+          "label": "unable_to_verify_identity",
+          "baseline_f1": 0.7368421052631579,
+          "candidate_f1": 0.3333333333333333,
+          "delta": -0.40350877192982454,
+          "support": 20
+        },
+        {
+          "label": "top_up_limits",
+          "baseline_f1": 0.8947368421052632,
+          "candidate_f1": 0.5,
+          "delta": -0.39473684210526316,
+          "support": 19
+        },
+        {
+          "label": "balance_not_updated_after_cheque_or_cash_deposit",
+          "baseline_f1": 0.935064935064935,
+          "candidate_f1": 0.546875,
+          "delta": -0.38818993506493504,
+          "support": 36
+        },
+        {
+          "label": "wrong_exchange_rate_for_cash_withdrawal",
+          "baseline_f1": 0.8484848484848485,
+          "candidate_f1": 0.4888888888888889,
+          "delta": -0.35959595959595964,
+          "support": 33
+        },
+        {
+          "label": "top_up_by_card_charge",
+          "baseline_f1": 0.9019607843137255,
+          "candidate_f1": 0.5555555555555556,
+          "delta": -0.3464052287581699,
+          "support": 23
+        },
+        {
+          "label": "transfer_timing",
+          "baseline_f1": 0.8518518518518519,
+          "candidate_f1": 0.509090909090909,
+          "delta": -0.3427609427609428,
+          "support": 26
+        },
+        {
+          "label": "exchange_rate",
+          "baseline_f1": 0.85,
+          "candidate_f1": 0.5161290322580645,
+          "delta": -0.3338709677419355,
+          "support": 22
+        },
+        {
+          "label": "change_pin",
+          "baseline_f1": 0.9787234042553191,
+          "candidate_f1": 0.6865671641791045,
+          "delta": -0.29215624007621466,
+          "support": 24
+        },
+        {
+          "label": "extra_charge_on_statement",
+          "baseline_f1": 0.8656716417910447,
+          "candidate_f1": 0.5747126436781609,
+          "delta": -0.29095899811288384,
+          "support": 33
+        },
+        {
+          "label": "request_refund",
+          "baseline_f1": 0.9428571428571428,
+          "candidate_f1": 0.6582278481012658,
+          "delta": -0.28462929475587706,
+          "support": 34
+        },
+        {
+          "label": "wrong_amount_of_cash_received",
+          "baseline_f1": 0.918918918918919,
+          "candidate_f1": 0.6415094339622641,
+          "delta": -0.27740948495665485,
+          "support": 36
+        },
+        {
+          "label": "top_up_by_cash_or_cheque",
+          "baseline_f1": 0.8837209302325582,
+          "candidate_f1": 0.6111111111111112,
+          "delta": -0.272609819121447,
+          "support": 23
+        },
+        {
+          "label": "supported_cards_and_currencies",
+          "baseline_f1": 0.8627450980392157,
+          "candidate_f1": 0.6046511627906976,
+          "delta": -0.2580939352485181,
+          "support": 26
+        },
+        {
+          "label": "card_payment_wrong_exchange_rate",
+          "baseline_f1": 0.8656716417910447,
+          "candidate_f1": 0.6105263157894737,
+          "delta": -0.255145326001571,
+          "support": 33
+        },
+        {
+          "label": "activate_my_card",
+          "baseline_f1": 0.9032258064516129,
+          "candidate_f1": 0.6597938144329897,
+          "delta": -0.2434319920186232,
+          "support": 32
+        },
+        {
+          "label": "order_physical_card",
+          "baseline_f1": 0.851063829787234,
+          "candidate_f1": 0.6153846153846154,
+          "delta": -0.23567921440261863,
+          "support": 24
+        },
+        {
+          "label": "declined_cash_withdrawal",
+          "baseline_f1": 0.8695652173913043,
+          "candidate_f1": 0.6382978723404256,
+          "delta": -0.23126734505087876,
+          "support": 35
+        },
+        {
+          "label": "cash_withdrawal_charge",
+          "baseline_f1": 0.8421052631578947,
+          "candidate_f1": 0.611764705882353,
+          "delta": -0.2303405572755417,
+          "support": 36
+        },
+        {
+          "label": "beneficiary_not_allowed",
+          "baseline_f1": 0.9180327868852459,
+          "candidate_f1": 0.71875,
+          "delta": -0.19928278688524592,
+          "support": 31
+        },
+        {
+          "label": "declined_transfer",
+          "baseline_f1": 0.9259259259259259,
+          "candidate_f1": 0.7272727272727273,
+          "delta": -0.19865319865319864,
+          "support": 27
+        },
+        {
+          "label": "declined_card_payment",
+          "baseline_f1": 0.7936507936507936,
+          "candidate_f1": 0.5970149253731343,
+          "delta": -0.19663586827765933,
+          "support": 31
+        },
+        {
+          "label": "cash_withdrawal_not_recognised",
+          "baseline_f1": 0.9538461538461539,
+          "candidate_f1": 0.7636363636363637,
+          "delta": -0.19020979020979023,
+          "support": 32
+        },
+        {
+          "label": "transfer_into_account",
+          "baseline_f1": 0.9545454545454546,
+          "candidate_f1": 0.7692307692307693,
+          "delta": -0.1853146853146853,
+          "support": 23
+        },
+        {
+          "label": "disposable_card_limits",
+          "baseline_f1": 0.9333333333333333,
+          "candidate_f1": 0.75,
+          "delta": -0.18333333333333335,
+          "support": 24
+        },
+        {
+          "label": "pending_cash_withdrawal",
+          "baseline_f1": 0.8363636363636363,
+          "candidate_f1": 0.6530612244897959,
+          "delta": -0.18330241187384044,
+          "support": 29
+        },
+        {
+          "label": "transaction_charged_twice",
+          "baseline_f1": 0.9714285714285714,
+          "candidate_f1": 0.7901234567901234,
+          "delta": -0.181305114638448,
+          "support": 35
+        },
+        {
+          "label": "why_verify_identity",
+          "baseline_f1": 0.7659574468085106,
+          "candidate_f1": 0.5882352941176471,
+          "delta": -0.17772215269086356,
+          "support": 24
+        },
+        {
+          "label": "top_up_failed",
+          "baseline_f1": 0.7796610169491526,
+          "candidate_f1": 0.6037735849056604,
+          "delta": -0.17588743204349222,
+          "support": 29
+        },
+        {
+          "label": "transfer_not_received_by_recipient",
+          "baseline_f1": 0.782608695652174,
+          "candidate_f1": 0.6075949367088608,
+          "delta": -0.17501375894331317,
+          "support": 34
+        },
+        {
+          "label": "pending_top_up",
+          "baseline_f1": 0.7419354838709677,
+          "candidate_f1": 0.5714285714285714,
+          "delta": -0.17050691244239635,
+          "support": 30
+        },
+        {
+          "label": "failed_transfer",
+          "baseline_f1": 0.896551724137931,
+          "candidate_f1": 0.7272727272727273,
+          "delta": -0.16927899686520376,
+          "support": 27
+        },
+        {
+          "label": "passcode_forgotten",
+          "baseline_f1": 1.0,
+          "candidate_f1": 0.8333333333333334,
+          "delta": -0.16666666666666663,
+          "support": 21
+        },
+        {
+          "label": "get_physical_card",
+          "baseline_f1": 0.851063829787234,
+          "candidate_f1": 0.6857142857142857,
+          "delta": -0.16534954407294833,
+          "support": 21
+        },
+        {
+          "label": "get_disposable_virtual_card",
+          "baseline_f1": 0.8648648648648649,
+          "candidate_f1": 0.7096774193548387,
+          "delta": -0.15518744551002617,
+          "support": 19
+        },
+        {
+          "label": "terminate_account",
+          "baseline_f1": 0.9302325581395349,
+          "candidate_f1": 0.7777777777777778,
+          "delta": -0.15245478036175708,
+          "support": 22
+        }
+      ],
+      "config": {
+        "warn_delta": 0.01,
+        "fail_delta": 0.03,
+        "confidence": 0.95,
+        "n_bootstrap": 2000,
+        "seed": 42,
+        "min_examples": 200,
+        "max_failure_rate": 0.05,
+        "per_class_drop": 0.15,
+        "per_class_min_support": 5
+      }
+    },
+    {
+      "scenario": "50% of training data",
+      "status": "FAILED",
+      "reason": "macro-F1 dropped 0.0369 (>= 0.03) and the 95% CI upper bound -0.0263 is below 0",
+      "baseline_run": "tfidf-logreg-v1",
+      "candidate_run": "50pct_of_training_data",
+      "dataset_fingerprint": "05dcd0eefbbe36a3-fulldev2001",
+      "n_examples": 2001,
+      "baseline_macro_f1": 0.8718660771032272,
+      "candidate_macro_f1": 0.8349399346689964,
+      "delta_macro_f1": -0.03692614243423076,
+      "ci_low": -0.04962031547973844,
+      "ci_high": -0.026327011522599142,
+      "confidence": 0.95,
+      "baseline_accuracy": 0.8770614692653673,
+      "candidate_accuracy": 0.8415792103948025,
+      "delta_accuracy": -0.035482258870564776,
+      "mcnemar_p": 4.907183565421115e-10,
+      "baseline_failure_rate": 0.0,
+      "candidate_failure_rate": 0.0,
+      "per_class_regressions": [],
+      "config": {
+        "warn_delta": 0.01,
+        "fail_delta": 0.03,
+        "confidence": 0.95,
+        "n_bootstrap": 2000,
+        "seed": 42,
+        "min_examples": 200,
+        "max_failure_rate": 0.05,
+        "per_class_drop": 0.15,
+        "per_class_min_support": 5
+      }
+    },
+    {
+      "scenario": "20% of training data",
+      "status": "FAILED",
+      "reason": "macro-F1 dropped 0.1278 (>= 0.03) and the 95% CI upper bound -0.1104 is below 0",
+      "baseline_run": "tfidf-logreg-v1",
+      "candidate_run": "20pct_of_training_data",
+      "dataset_fingerprint": "05dcd0eefbbe36a3-fulldev2001",
+      "n_examples": 2001,
+      "baseline_macro_f1": 0.8718660771032272,
+      "candidate_macro_f1": 0.7440305910966365,
+      "delta_macro_f1": -0.12783548600659067,
+      "ci_low": -0.14865958634054086,
+      "ci_high": -0.11043703866064555,
+      "confidence": 0.95,
+      "baseline_accuracy": 0.8770614692653673,
+      "candidate_accuracy": 0.7576211894052973,
+      "delta_accuracy": -0.11944027986007,
+      "mcnemar_p": 3.193917357471255e-44,
+      "baseline_failure_rate": 0.0,
+      "candidate_failure_rate": 0.0,
+      "per_class_regressions": [
+        {
+          "label": "top_up_by_bank_transfer_charge",
+          "baseline_f1": 0.8780487804878049,
+          "candidate_f1": 0.5128205128205128,
+          "delta": -0.3652282676672921,
+          "support": 22
+        },
+        {
+          "label": "transfer_fee_charged",
+          "baseline_f1": 0.8923076923076924,
+          "candidate_f1": 0.5555555555555556,
+          "delta": -0.3367521367521368,
+          "support": 34
+        },
+        {
+          "label": "transfer_into_account",
+          "baseline_f1": 0.9545454545454546,
+          "candidate_f1": 0.6538461538461539,
+          "delta": -0.30069930069930073,
+          "support": 23
+        },
+        {
+          "label": "card_acceptance",
+          "baseline_f1": 0.7272727272727273,
+          "candidate_f1": 0.4444444444444444,
+          "delta": -0.2828282828282829,
+          "support": 12
+        },
+        {
+          "label": "contactless_not_working",
+          "baseline_f1": 0.7272727272727273,
+          "candidate_f1": 0.4444444444444444,
+          "delta": -0.2828282828282829,
+          "support": 7
+        },
+        {
+          "label": "virtual_card_not_working",
+          "baseline_f1": 0.6666666666666666,
+          "candidate_f1": 0.4,
+          "delta": -0.2666666666666666,
+          "support": 8
+        },
+        {
+          "label": "card_swallowed",
+          "baseline_f1": 0.9166666666666666,
+          "candidate_f1": 0.6666666666666666,
+          "delta": -0.25,
+          "support": 12
+        },
+        {
+          "label": "top_up_failed",
+          "baseline_f1": 0.7796610169491526,
+          "candidate_f1": 0.53125,
+          "delta": -0.24841101694915257,
+          "support": 29
+        },
+        {
+          "label": "card_not_working",
+          "baseline_f1": 0.7083333333333334,
+          "candidate_f1": 0.46808510638297873,
+          "delta": -0.24024822695035464,
+          "support": 22
+        },
+        {
+          "label": "declined_transfer",
+          "baseline_f1": 0.9259259259259259,
+          "candidate_f1": 0.7037037037037037,
+          "delta": -0.2222222222222222,
+          "support": 27
+        },
+        {
+          "label": "declined_cash_withdrawal",
+          "baseline_f1": 0.8695652173913043,
+          "candidate_f1": 0.6567164179104478,
+          "delta": -0.21284879948085655,
+          "support": 35
+        },
+        {
+          "label": "card_delivery_estimate",
+          "baseline_f1": 0.8780487804878049,
+          "candidate_f1": 0.6666666666666666,
+          "delta": -0.21138211382113825,
+          "support": 22
+        },
+        {
+          "label": "atm_support",
+          "baseline_f1": 0.875,
+          "candidate_f1": 0.6666666666666666,
+          "delta": -0.20833333333333337,
+          "support": 17
+        },
+        {
+          "label": "failed_transfer",
+          "baseline_f1": 0.896551724137931,
+          "candidate_f1": 0.6909090909090909,
+          "delta": -0.20564263322884013,
+          "support": 27
+        },
+        {
+          "label": "order_physical_card",
+          "baseline_f1": 0.851063829787234,
+          "candidate_f1": 0.6511627906976745,
+          "delta": -0.19990103908955958,
+          "support": 24
+        },
+        {
+          "label": "get_disposable_virtual_card",
+          "baseline_f1": 0.8648648648648649,
+          "candidate_f1": 0.6666666666666666,
+          "delta": -0.19819819819819828,
+          "support": 19
+        },
+        {
+          "label": "supported_cards_and_currencies",
+          "baseline_f1": 0.8627450980392157,
+          "candidate_f1": 0.6666666666666666,
+          "delta": -0.1960784313725491,
+          "support": 26
+        },
+        {
+          "label": "compromised_card",
+          "baseline_f1": 0.7878787878787878,
+          "candidate_f1": 0.5925925925925926,
+          "delta": -0.19528619528619529,
+          "support": 17
+        },
+        {
+          "label": "request_refund",
+          "baseline_f1": 0.9428571428571428,
+          "candidate_f1": 0.7647058823529411,
+          "delta": -0.17815126050420171,
+          "support": 34
+        },
+        {
+          "label": "card_payment_wrong_exchange_rate",
+          "baseline_f1": 0.8656716417910447,
+          "candidate_f1": 0.696969696969697,
+          "delta": -0.1687019448213477,
+          "support": 33
+        },
+        {
+          "label": "disposable_card_limits",
+          "baseline_f1": 0.9333333333333333,
+          "candidate_f1": 0.7692307692307693,
+          "delta": -0.16410256410256407,
+          "support": 24
+        },
+        {
+          "label": "card_payment_fee_charged",
+          "baseline_f1": 0.8533333333333334,
+          "candidate_f1": 0.6904761904761905,
+          "delta": -0.16285714285714292,
+          "support": 38
+        },
+        {
+          "label": "pending_card_payment",
+          "baseline_f1": 0.9354838709677419,
+          "candidate_f1": 0.7796610169491526,
+          "delta": -0.1558228540185893,
+          "support": 32
+        },
+        {
+          "label": "cash_withdrawal_not_recognised",
+          "baseline_f1": 0.9538461538461539,
+          "candidate_f1": 0.8,
+          "delta": -0.15384615384615385,
+          "support": 32
+        },
+        {
+          "label": "topping_up_by_card",
+          "baseline_f1": 0.7727272727272727,
+          "candidate_f1": 0.6190476190476191,
+          "delta": -0.15367965367965364,
+          "support": 21
+        },
+        {
+          "label": "lost_or_stolen_card",
+          "baseline_f1": 0.7777777777777778,
+          "candidate_f1": 0.625,
+          "delta": -0.1527777777777778,
+          "support": 16
+        }
+      ],
+      "config": {
+        "warn_delta": 0.01,
+        "fail_delta": 0.03,
+        "confidence": 0.95,
+        "n_bootstrap": 2000,
+        "seed": 42,
+        "min_examples": 200,
+        "max_failure_rate": 0.05,
+        "per_class_drop": 0.15,
+        "per_class_min_support": 5
+      }
+    },
+    {
+      "scenario": "10% label noise in training",
+      "status": "WARNING",
+      "reason": "macro-F1 dropped 0.0162 (>= 0.01)",
+      "baseline_run": "tfidf-logreg-v1",
+      "candidate_run": "10pct_label_noise_in_training",
+      "dataset_fingerprint": "05dcd0eefbbe36a3-fulldev2001",
+      "n_examples": 2001,
+      "baseline_macro_f1": 0.8718660771032272,
+      "candidate_macro_f1": 0.8556893810669235,
+      "delta_macro_f1": -0.016176696036303673,
+      "ci_low": -0.025272328345155082,
+      "ci_high": -0.007893350691611492,
+      "confidence": 0.95,
+      "baseline_accuracy": 0.8770614692653673,
+      "candidate_accuracy": 0.8600699650174912,
+      "delta_accuracy": -0.0169915042478761,
+      "mcnemar_p": 0.00022196403499337815,
+      "baseline_failure_rate": 0.0,
+      "candidate_failure_rate": 0.0,
+      "per_class_regressions": [],
+      "config": {
+        "warn_delta": 0.01,
+        "fail_delta": 0.03,
+        "confidence": 0.95,
+        "n_bootstrap": 2000,
+        "seed": 42,
+        "min_examples": 200,
+        "max_failure_rate": 0.05,
+        "per_class_drop": 0.15,
+        "per_class_min_support": 5
+      }
+    },
+    {
+      "scenario": "30% label noise in training",
+      "status": "FAILED",
+      "reason": "macro-F1 dropped 0.0780 (>= 0.03) and the 95% CI upper bound -0.0627 is below 0",
+      "baseline_run": "tfidf-logreg-v1",
+      "candidate_run": "30pct_label_noise_in_training",
+      "dataset_fingerprint": "05dcd0eefbbe36a3-fulldev2001",
+      "n_examples": 2001,
+      "baseline_macro_f1": 0.8718660771032272,
+      "candidate_macro_f1": 0.7938917229857344,
+      "delta_macro_f1": -0.07797435411749276,
+      "ci_low": -0.0964721604545879,
+      "ci_high": -0.06270928214890784,
+      "confidence": 0.95,
+      "baseline_accuracy": 0.8770614692653673,
+      "candidate_accuracy": 0.8020989505247377,
+      "delta_accuracy": -0.07496251874062965,
+      "mcnemar_p": 4.1994920492485114e-24,
+      "baseline_failure_rate": 0.0,
+      "candidate_failure_rate": 0.0,
+      "per_class_regressions": [
+        {
+          "label": "contactless_not_working",
+          "baseline_f1": 0.7272727272727273,
+          "candidate_f1": 0.25,
+          "delta": -0.4772727272727273,
+          "support": 7
+        },
+        {
+          "label": "card_delivery_estimate",
+          "baseline_f1": 0.8780487804878049,
+          "candidate_f1": 0.631578947368421,
+          "delta": -0.24646983311938386,
+          "support": 22
+        },
+        {
+          "label": "extra_charge_on_statement",
+          "baseline_f1": 0.8656716417910447,
+          "candidate_f1": 0.6666666666666666,
+          "delta": -0.1990049751243781,
+          "support": 33
+        },
+        {
+          "label": "transfer_fee_charged",
+          "baseline_f1": 0.8923076923076924,
+          "candidate_f1": 0.72,
+          "delta": -0.17230769230769238,
+          "support": 34
+        },
+        {
+          "label": "beneficiary_not_allowed",
+          "baseline_f1": 0.9180327868852459,
+          "candidate_f1": 0.7540983606557377,
+          "delta": -0.16393442622950827,
+          "support": 31
+        },
+        {
+          "label": "receiving_money",
+          "baseline_f1": 0.9142857142857143,
+          "candidate_f1": 0.7567567567567568,
+          "delta": -0.15752895752895746,
+          "support": 19
+        },
+        {
+          "label": "change_pin",
+          "baseline_f1": 0.9787234042553191,
+          "candidate_f1": 0.8260869565217391,
+          "delta": -0.15263644773357998,
+          "support": 24
+        }
+      ],
+      "config": {
+        "warn_delta": 0.01,
+        "fail_delta": 0.03,
+        "confidence": 0.95,
+        "n_bootstrap": 2000,
+        "seed": 42,
+        "min_examples": 200,
+        "max_failure_rate": 0.05,
+        "per_class_drop": 0.15,
+        "per_class_min_support": 5
+      }
+    }
+  ]
+}
