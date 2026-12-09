@@ -1,4 +1,4 @@
-﻿# REGDET
+clear# REGDET
 
 LLM regression detector. Full README is rewritten on Day 10.
 
@@ -27,19 +27,31 @@ fingerprint, label order and example IDs; a mismatch is a hard error).
 - **Statuses:**
   - `FAILED`: drop ≥ 0.03 and the CI upper bound is below 0.
   - `WARNING`: drop ≥ 0.01 (CI may include 0).
-  - `PASS`: otherwise.
+  - `PASS`: otherwise (an improvement is also PASS; the detector only flags drops).
   - `INCONCLUSIVE`: fewer than 200 examples or more than 5% invalid/failed outputs, so a
     provider problem is not reported as a model regression.
 - **Thresholds** are configurable in `RegressionConfig`.
 
+### Reproduce
+
 ```
-python scripts/export_predictions.py          # paired TF-IDF/LLM predictions (dev subset)
+python scripts/export_predictions.py          # paired TF-IDF/LLM predictions (385-example dev subset, resumable)
 python scripts/regdet_compare.py --baseline reports/predictions/tfidf_dev.json --candidate reports/predictions/llm_dev.json
 python scripts/validate_detector.py --base reports/predictions/tfidf_dev.json
+python scripts/export_predictions.py --tag run2 --min-interval 10   # second identical LLM run
+python scripts/aa_llm_noise.py --a reports/predictions/llm_dev.json --b reports/predictions/llm_dev_run2.json
+python scripts/real_regressions.py            # induced real regressions, full dev set, no API
 ```
 
-### Detector validation
-Simulated candidates derived from the real TF-IDF dev predictions (385-example stratified
+`python scripts/real_regressions.py --with-embeddings` needs `sentence-transformers`, which
+conflicts with the `huggingface-hub` version required by `datasets`. Run it in a separate
+environment (`python -m venv .venv-embeddings`, then `pip install numpy scikit-learn scipy sentence-transformers`).
+The results below were reproduced identically in that clean environment.
+
+## Results
+
+### Detector validation (simulated candidates)
+Candidates derived from the real TF-IDF dev predictions (385-example stratified
 dev subset, 20 seeds per scenario):
 
 | Scenario | PASS | WARNING | FAILED | mean ΔF1 |
@@ -52,27 +64,9 @@ dev subset, 20 seeds per scenario):
 | random degrade 10% | 0 | 0 | 20 | -0.1002 |
 | targeted: 10 intents × 50% broken | 0 | 0 | 20 | -0.0608 |
 
-### TF-IDF vs LLM (dev subset, n=385)
-`openai/gpt-oss-20b` (Groq), prompt `788bfd5e`: macro-F1 0.8128 vs 0.8385 for TF-IDF
-(Δ -0.026, 95% CI [-0.076, +0.021]); status WARNING, not significant. 4.4% of LLM calls
-returned unusable JSON.
-
-### Limitations
-- Scenario validation uses simulated regressions, not real model upgrades, and is not a
-  statistical calibration.
-- 385 examples give wide CIs; only large regressions are detected reliably, and per-intent
-  comparisons (5 examples each) are noisy.
-- LLM output is not exactly repeatable at `temperature=0` (some failed calls succeeded on retry).
-- Results depend on one provider and model snapshot.
-
-### LLM run-to-run noise (A/A)
-Two runs of the identical configuration on the same 385-example dev subset: 375/385
-predictions identical (97.4%); 358/362 (98.9%) among examples valid in both runs.
-Macro-F1 on those differed by -0.002 (95% CI [-0.012, +0.006]). The unusable-JSON rate
-varied between runs (4.4% vs 6.0%), so a run can cross the 5% INCONCLUSIVE limit by chance.
-
 ### Induced real regressions (full dev set, n=2,001)
-Baseline: TF-IDF + logistic regression (macro-F1 0.8719). Each candidate was retrained.
+Baseline: TF-IDF + logistic regression (macro-F1 0.8719). Each candidate was retrained
+on the training split only.
 
 | Candidate | macro-F1 | delta | 95% CI | status |
 |---|---|---|---|---|
@@ -87,3 +81,26 @@ Baseline: TF-IDF + logistic regression (macro-F1 0.8719). Each candidate was ret
 | MiniLM embeddings + LR | 0.9235 | +0.0516 | [+0.037, +0.068] | PASS (improvement) |
 
 The regressions are induced, but each is a genuinely retrained model. Dev-set results only.
+
+### TF-IDF vs LLM (dev subset, n=385)
+`openai/gpt-oss-20b` (Groq), prompt `788bfd5e`: macro-F1 0.8128 vs 0.8385 for TF-IDF
+(Δ -0.026, 95% CI [-0.076, +0.021]); status WARNING, not significant. 4.4% of LLM calls
+returned unusable JSON.
+
+### LLM run-to-run noise (A/A)
+Two runs of the identical configuration on the same 385-example dev subset: 375/385
+predictions identical (97.4%); 358/362 (98.9%) among examples valid in both runs.
+Macro-F1 on those differed by -0.002 (95% CI [-0.012, +0.006]). The unusable-JSON rate
+varied between runs (4.4% vs 6.0%), so a run can cross the 5% INCONCLUSIVE limit by chance.
+
+## Limitations
+
+- The simulated scenarios are not a statistical calibration of the thresholds. The induced
+  regressions are deliberate retrains, not natural drift or a provider model update.
+- The LLM comparisons use 385 examples: CIs are wide, only large regressions are detected
+  reliably, and per-intent comparisons (5 examples each) are noisy.
+- LLM output is not exactly repeatable at `temperature=0`: some failed calls succeeded on
+  retry, and the unusable-JSON rate differed between two identical runs.
+- Results depend on one provider and model snapshot. Groq's free tier (200k tokens/day,
+  8k tokens/minute) limits a full 385-example run to about one day's budget.
+- All reported numbers are dev-set results. The test split has not been used.

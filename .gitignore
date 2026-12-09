@@ -7,3 +7,4 @@ reports/
 .pytest_cache/
 artifacts/*/model.joblib
 .vscode/
+.venv-embeddings/
