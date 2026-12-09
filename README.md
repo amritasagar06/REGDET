@@ -64,3 +64,26 @@ returned unusable JSON.
   comparisons (5 examples each) are noisy.
 - LLM output is not exactly repeatable at `temperature=0` (some failed calls succeeded on retry).
 - Results depend on one provider and model snapshot.
+
+### LLM run-to-run noise (A/A)
+Two runs of the identical configuration on the same 385-example dev subset: 375/385
+predictions identical (97.4%); 358/362 (98.9%) among examples valid in both runs.
+Macro-F1 on those differed by -0.002 (95% CI [-0.012, +0.006]). The unusable-JSON rate
+varied between runs (4.4% vs 6.0%), so a run can cross the 5% INCONCLUSIVE limit by chance.
+
+### Induced real regressions (full dev set, n=2,001)
+Baseline: TF-IDF + logistic regression (macro-F1 0.8719). Each candidate was retrained.
+
+| Candidate | macro-F1 | delta | 95% CI | status |
+|---|---|---|---|---|
+| control: identical retrain | 0.8719 | +0.0000 | [+0.000, +0.000] | PASS |
+| unigrams only | 0.8720 | +0.0001 | [-0.012, +0.011] | PASS |
+| min_df=5 | 0.8678 | -0.0040 | [-0.013, +0.005] | PASS |
+| strong regularisation (C=0.1) | 0.6122 | -0.2597 | [-0.282, -0.241] | FAILED |
+| 50% of training data | 0.8349 | -0.0369 | [-0.050, -0.026] | FAILED |
+| 20% of training data | 0.7440 | -0.1278 | [-0.149, -0.110] | FAILED |
+| 10% label noise in training | 0.8557 | -0.0162 | [-0.025, -0.008] | WARNING |
+| 30% label noise in training | 0.7939 | -0.0780 | [-0.096, -0.063] | FAILED |
+| MiniLM embeddings + LR | 0.9235 | +0.0516 | [+0.037, +0.068] | PASS (improvement) |
+
+The regressions are induced, but each is a genuinely retrained model. Dev-set results only.
