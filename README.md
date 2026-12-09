@@ -1,4 +1,4 @@
-clear# REGDET
+# REGDET
 
 LLM regression detector. Full README is rewritten on Day 10.
 
