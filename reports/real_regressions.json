@@ -854,6 +854,39 @@
         "per_class_drop": 0.15,
         "per_class_min_support": 5
       }
+    },
+    {
+      "scenario": "MiniLM embeddings + LR (alternative model)",
+      "status": "PASS",
+      "reason": "macro-F1 delta +0.0516 is within tolerance (warn at -0.01)",
+      "baseline_run": "tfidf-logreg-v1",
+      "candidate_run": "MiniLM_embeddings_+_LR_alternative_model",
+      "dataset_fingerprint": "05dcd0eefbbe36a3-fulldev2001",
+      "n_examples": 2001,
+      "baseline_macro_f1": 0.8718660771032272,
+      "candidate_macro_f1": 0.9234676651496627,
+      "delta_macro_f1": 0.051601588046435554,
+      "ci_low": 0.03713696203108414,
+      "ci_high": 0.06826959904115218,
+      "confidence": 0.95,
+      "baseline_accuracy": 0.8770614692653673,
+      "candidate_accuracy": 0.9225387306346826,
+      "delta_accuracy": 0.04547726136931529,
+      "mcnemar_p": 2.4127943754740865e-11,
+      "baseline_failure_rate": 0.0,
+      "candidate_failure_rate": 0.0,
+      "per_class_regressions": [],
+      "config": {
+        "warn_delta": 0.01,
+        "fail_delta": 0.03,
+        "confidence": 0.95,
+        "n_bootstrap": 2000,
+        "seed": 42,
+        "min_examples": 200,
+        "max_failure_rate": 0.05,
+        "per_class_drop": 0.15,
+        "per_class_min_support": 5
+      }
     }
   ]
 }

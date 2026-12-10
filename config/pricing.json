@@ -1,0 +1,7 @@
+{
+  "as_of": "2026-12-09",
+  "source": "Groq list pricing via third-party aggregators; verify at groq.com/pricing",
+  "models": {
+    "openai/gpt-oss-20b": {"input_usd_per_1m": 0.075, "output_usd_per_1m": 0.30}
+  }
+}

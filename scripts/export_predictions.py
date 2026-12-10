@@ -6,9 +6,12 @@ PredictionSet files for TF-IDF and the LLM.
   python scripts/export_predictions.py --n-per-class 10 --min-interval 2.0
 
 Re-running resumes from reports/predictions/llm_dev_predictions<_tag>.jsonl. Only dev data is used.
+Resuming under a different model / prompt / json mode / max_tokens is refused (use --tag).
 
   --tag run2          separate checkpoint/outputs (llm_dev_run2.json) for a repeat run
-  --no-json-mode      call the API without response_format=json_object (needs json_mode patch)
+  --no-json-mode      call the API without response_format=json_object
+  --limit N           max NEW API calls this invocation (call-count budget)
+  --max-cost-usd X    stop once this invocation's estimated cost reaches X (needs config/pricing.json)
 """
 import sys
 from pathlib import Path as _P
@@ -23,9 +26,8 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-import numpy as np
-
 from regdet.evaluation.regression import INVALID, PredictionSet
+from regdet.ops import CostBudget, config_mismatch, load_pricing, summarize_records
 
 DEV = Path("data/banking77/dev.jsonl")
 LABELS = Path("data/banking77/labels.json")
@@ -81,15 +83,14 @@ def get_subset(dev, n_per_class, seed, fp) -> list[str]:
     return ids
 
 
-def percentile(xs, q):
-    return float(np.percentile(xs, q)) if xs else None
-
-
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--n-per-class", type=int, default=5)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--limit", type=int, help="max NEW API calls this invocation")
+    ap.add_argument("--max-cost-usd", type=float,
+                    help="stop once this invocation's estimated cost reaches this amount")
+    ap.add_argument("--pricing-file", default="config/pricing.json")
     ap.add_argument("--min-interval", type=float, default=2.0, help="seconds between calls (rate limits)")
     ap.add_argument("--max-consecutive-errors", type=int, default=5,
                     help="stop the run after this many api_errors in a row (quota/outage guard)")
@@ -121,22 +122,53 @@ def main() -> int:
     print(f"subset={len(subset)}  already done={len(subset) - len([i for i in subset if i not in recs or recs[i]['status'] not in DONE])}  "
           f"to run now={len(todo)}")
 
+    aborted = budget_stopped = False
+    n_new = 0
     if todo:
         from regdet.systems.llm_classifier import LLMClassifier
         extra = {"json_mode": False} if a.no_json_mode else {}
         clf = LLMClassifier.from_env(labels, min_interval_s=a.min_interval, **extra)
-        consecutive, aborted = 0, False
+
+        # Never resume under a different configuration: it would mix results silently.
+        current = (clf.model, clf.prompt_version, clf.json_mode, clf.max_tokens)
+        stale = config_mismatch(recs, subset, DONE, current)
+        if stale:
+            print(f"ERROR: checkpoint {ckpt} holds finished results from a different configuration "
+                  f"(model, prompt_version, json_mode, max_tokens): {sorted(stale)}; "
+                  f"current: {current}.\nReusing them would mix configurations. "
+                  f"Use --tag <name> for a separate run, or delete the checkpoint.", file=sys.stderr)
+            return 2
+
+        budget = None
+        if a.max_cost_usd is not None:
+            budget_pricing = load_pricing(a.pricing_file, clf.model)
+            if budget_pricing is None:
+                print(f"ERROR: --max-cost-usd needs pricing for {clf.model!r} in {a.pricing_file}.",
+                      file=sys.stderr)
+                return 2
+            budget = CostBudget(a.max_cost_usd, budget_pricing)
+
+        consecutive = 0
         try:
             with ckpt.open("a", encoding="utf-8") as fh:
                 for n, ex_id in enumerate(todo, 1):
+                    if budget is not None and budget.exceeded():
+                        budget_stopped = True
+                        print(f"\nBUDGET: estimated cost ${budget.spent_usd:.6f} reached "
+                              f"--max-cost-usd {a.max_cost_usd}. Stopping; re-run to resume.")
+                        break
                     ex = dev_by_id[ex_id]
                     pred = clf.classify(ex["text"])
                     rec = {"example_id": ex_id, "true_label": ex["label_name"],
                            "model": clf.model, "prompt_version": clf.prompt_version,
-                           "json_mode": not a.no_json_mode, **pred.to_dict()}
+                           "json_mode": clf.json_mode, "max_tokens": clf.max_tokens,
+                           **pred.to_dict()}
                     fh.write(json.dumps(rec) + "\n")
                     fh.flush()
                     recs[ex_id] = rec
+                    n_new += 1
+                    if budget is not None:
+                        budget.add(rec)
                     if n % 10 == 0 or n == len(todo):
                         print(f"  {n}/{len(todo)}  last status: {pred.status.value}")
                     consecutive = consecutive + 1 if pred.status.value == "api_error" else 0
@@ -186,23 +218,25 @@ def main() -> int:
     tf_set.save(OUT / "tfidf_dev.json")
     llm_set.save(OUT / f"llm_dev{sfx}.json")
 
-    lat = [r["latency_ms"] for r in llm_rows if r.get("latency_ms") is not None]
-    pt = [r["prompt_tokens"] for r in llm_rows if r.get("prompt_tokens") is not None]
-    ct = [r["completion_tokens"] for r in llm_rows if r.get("completion_tokens") is not None]
     statuses = defaultdict(int)
     for r in llm_rows:
         statuses[r["status"]] += 1
     json_modes = sorted({str(r.get("json_mode", True)) for r in llm_rows})
-    summary = {"tag": a.tag or None, "json_mode": json_modes, "model": model, "prompt_version": prompt_version, "n_examples": len(final_ids),
-               "subset_fingerprint": set_fp, "status_counts": dict(statuses),
-               "total_retries": sum(max(r.get("attempts", 1) - 1, 0) for r in llm_rows),
-               "latency_ms_p50": percentile(lat, 50), "latency_ms_p95": percentile(lat, 95),
-               "prompt_tokens_total": sum(pt), "completion_tokens_total": sum(ct),
-               "n_with_token_usage": len(pt)}
+    complete = len(final_ids) == len(subset)
+    summary = {"tag": a.tag or None, "json_mode": json_modes, "model": model,
+               "prompt_version": prompt_version, "n_examples": len(final_ids),
+               "n_subset": len(subset), "complete": complete, "budget_stopped": budget_stopped,
+               "new_calls_this_invocation": n_new, "subset_fingerprint": set_fp,
+               "status_counts": dict(statuses),
+               "operations": summarize_records(llm_rows, load_pricing(a.pricing_file, model))}
     (OUT / f"llm_dev_run_summary{sfx}.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
     print(f"\nExported {len(final_ids)} paired examples -> {OUT}\\tfidf_dev.json, llm_dev{sfx}.json")
     print(json.dumps(summary, indent=2))
+    if not complete:
+        print(f"\nWARNING: PARTIAL export: {len(final_ids)} of {len(subset)} subset examples"
+              f"{' (cost budget reached)' if budget_stopped else ''}. The subset is no longer stratified; "
+              "treat any comparison as a smoke test, not a result.", file=sys.stderr)
     print("\nNext:\n  python scripts/regdet_compare.py --baseline reports/predictions/tfidf_dev.json "
           f"--candidate reports/predictions/llm_dev{sfx}.json\n"
           "  python scripts/validate_detector.py --base reports/predictions/tfidf_dev.json")
