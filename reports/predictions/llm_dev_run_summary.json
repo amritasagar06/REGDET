@@ -1,0 +1,57 @@
+{
+  "tag": null,
+  "json_mode": [
+    "True"
+  ],
+  "model": "openai/gpt-oss-20b",
+  "prompt_version": "788bfd5e",
+  "n_examples": 385,
+  "n_subset": 385,
+  "complete": true,
+  "budget_stopped": false,
+  "new_calls_this_invocation": 0,
+  "subset_fingerprint": "05dcd0eefbbe36a3-93c4e65c",
+  "status_counts": {
+    "ok": 368,
+    "invalid_output": 17
+  },
+  "operations": {
+    "requests": {
+      "total": 385,
+      "ok": 368,
+      "invalid_output": 17,
+      "api_error": 0,
+      "empty_input": 0,
+      "retries": 122
+    },
+    "latency_ms": {
+      "n": 385,
+      "mean": 575.7,
+      "p50": 567.3,
+      "p95": 950.1,
+      "max": 1687.7,
+      "basis": "last model call; ok and invalid_output records only"
+    },
+    "tokens": {
+      "prompt_total": 257473,
+      "completion_total": 43151,
+      "calls_with_usage": 371,
+      "calls_missing_usage": 14
+    },
+    "cost": {
+      "currency": "USD",
+      "is_estimate": true,
+      "partial": true,
+      "estimated_total_usd": 0.032256,
+      "estimated_per_100_examples_usd": 0.008694,
+      "pricing": {
+        "model": "openai/gpt-oss-20b",
+        "input_usd_per_1m": 0.075,
+        "output_usd_per_1m": 0.3,
+        "as_of": "2026-12-09",
+        "source": "Groq list pricing via third-party aggregators; verify at groq.com/pricing"
+      },
+      "basis": "provider-reported tokens x configured pricing; last record per example; calls without usage data excluded"
+    }
+  }
+}

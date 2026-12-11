@@ -1,0 +1,138 @@
+{
+  "status": "WARNING",
+  "reason": "macro-F1 dropped 0.0257 (>= 0.01); CI includes 0, so the drop may be noise",
+  "baseline_run": "tfidf-logreg-v1",
+  "candidate_run": "llm-openai_gpt-oss-20b-788bfd5e",
+  "dataset_fingerprint": "05dcd0eefbbe36a3-93c4e65c",
+  "n_examples": 385,
+  "baseline_macro_f1": 0.8384874144614404,
+  "candidate_macro_f1": 0.8128004030601432,
+  "delta_macro_f1": -0.025687011401297144,
+  "ci_low": -0.07634420572636778,
+  "ci_high": 0.02048145423614853,
+  "confidence": 0.95,
+  "baseline_accuracy": 0.8389610389610389,
+  "candidate_accuracy": 0.8051948051948052,
+  "delta_accuracy": -0.033766233766233666,
+  "mcnemar_p": 0.17661055306016424,
+  "baseline_failure_rate": 0.0,
+  "candidate_failure_rate": 0.04415584415584417,
+  "per_class_regressions": [
+    {
+      "label": "get_physical_card",
+      "baseline_f1": 0.8,
+      "candidate_f1": 0.0,
+      "delta": -0.8,
+      "support": 5
+    },
+    {
+      "label": "top_up_by_bank_transfer_charge",
+      "baseline_f1": 0.75,
+      "candidate_f1": 0.0,
+      "delta": -0.75,
+      "support": 5
+    },
+    {
+      "label": "beneficiary_not_allowed",
+      "baseline_f1": 0.9090909090909091,
+      "candidate_f1": 0.5714285714285714,
+      "delta": -0.33766233766233766,
+      "support": 5
+    },
+    {
+      "label": "getting_virtual_card",
+      "baseline_f1": 0.9090909090909091,
+      "candidate_f1": 0.5714285714285714,
+      "delta": -0.33766233766233766,
+      "support": 5
+    },
+    {
+      "label": "transfer_into_account",
+      "baseline_f1": 1.0,
+      "candidate_f1": 0.6666666666666666,
+      "delta": -0.33333333333333337,
+      "support": 5
+    },
+    {
+      "label": "change_pin",
+      "baseline_f1": 1.0,
+      "candidate_f1": 0.7142857142857143,
+      "delta": -0.2857142857142857,
+      "support": 5
+    },
+    {
+      "label": "failed_transfer",
+      "baseline_f1": 1.0,
+      "candidate_f1": 0.7142857142857143,
+      "delta": -0.2857142857142857,
+      "support": 5
+    },
+    {
+      "label": "order_physical_card",
+      "baseline_f1": 0.8,
+      "candidate_f1": 0.5454545454545454,
+      "delta": -0.25454545454545463,
+      "support": 5
+    },
+    {
+      "label": "cash_withdrawal_not_recognised",
+      "baseline_f1": 1.0,
+      "candidate_f1": 0.75,
+      "delta": -0.25,
+      "support": 5
+    },
+    {
+      "label": "card_arrival",
+      "baseline_f1": 0.8333333333333334,
+      "candidate_f1": 0.6,
+      "delta": -0.2333333333333334,
+      "support": 5
+    },
+    {
+      "label": "topping_up_by_card",
+      "baseline_f1": 0.8,
+      "candidate_f1": 0.5714285714285714,
+      "delta": -0.22857142857142865,
+      "support": 5
+    },
+    {
+      "label": "pending_transfer",
+      "baseline_f1": 0.8,
+      "candidate_f1": 0.6,
+      "delta": -0.20000000000000007,
+      "support": 5
+    },
+    {
+      "label": "request_refund",
+      "baseline_f1": 1.0,
+      "candidate_f1": 0.8,
+      "delta": -0.19999999999999996,
+      "support": 5
+    },
+    {
+      "label": "wrong_exchange_rate_for_cash_withdrawal",
+      "baseline_f1": 0.75,
+      "candidate_f1": 0.5714285714285714,
+      "delta": -0.1785714285714286,
+      "support": 5
+    },
+    {
+      "label": "top_up_by_cash_or_cheque",
+      "baseline_f1": 1.0,
+      "candidate_f1": 0.8333333333333334,
+      "delta": -0.16666666666666663,
+      "support": 5
+    }
+  ],
+  "config": {
+    "warn_delta": 0.01,
+    "fail_delta": 0.03,
+    "confidence": 0.95,
+    "n_bootstrap": 2000,
+    "seed": 42,
+    "min_examples": 200,
+    "max_failure_rate": 0.05,
+    "per_class_drop": 0.15,
+    "per_class_min_support": 5
+  }
+}
