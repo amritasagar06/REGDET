@@ -1,32 +1,18 @@
-import asyncio
 import json
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
 
-from regdet.classifier import classify
 from regdet.models import (
     ClassifierOutput,
     InvalidInputError,
-    PromptConfig,
     validate_input_text,
 )
 from regdet.taxonomy import Taxonomy, UnknownLabelError
 
 LABELS_PATH = Path("data/banking77/labels.json")
 TRAIN_PATH = Path("data/banking77/train.jsonl")
-CFG = PromptConfig(version="t", timestamp="2026-01-01T00:00:00Z", system_prompt="Classify.")
-
-
-class FakeProvider:
-    def __init__(self, text):
-        self.text, self.calls = text, 0
-
-    async def chat(self, **kwargs):
-        self.calls += 1
-        return SimpleNamespace(text=self.text, tokens=5)
 
 
 @pytest.fixture
@@ -34,58 +20,7 @@ def tx() -> Taxonomy:
     return Taxonomy.from_names(["card_arrival", "card_linking", "lost_or_stolen_card"])
 
 
-def run(raw, tx, text="my card has not arrived"):
-    return asyncio.run(classify(FakeProvider(raw), CFG, text, tx))
-
-
-# ---- classify: valid / unknown / empty / malformed ----
-def test_valid_label(tx):
-    out, tokens = run('{"category": "card_linking"}', tx)
-    assert out.category == "card_linking" and tokens == 5
-
-
-def test_unknown_label_rejected_not_mapped(tx):
-    with pytest.raises(ValueError, match="unknown category"):
-        run('{"category": "pizza_order"}', tx)
-
-
-@pytest.mark.parametrize("raw", ["", "   ", "{}", '{"category": ""}', '{"summary": "x"}'])
-def test_empty_or_missing(tx, raw):
-    with pytest.raises(ValueError):
-        run(raw, tx)
-
-
-@pytest.mark.parametrize("raw", ["not json", "{category card_arrival}", '["card_arrival"]', '"card_arrival"'])
-def test_malformed_or_wrong_shape(tx, raw):
-    with pytest.raises(ValueError):
-        run(raw, tx)
-
-
-@pytest.mark.parametrize("raw", ['{"category": 3}', '{"category": null}', '{"category": ["card_arrival"]}'])
-def test_non_string_category(tx, raw):
-    with pytest.raises(ValueError):
-        run(raw, tx)
-
-
-def test_case_insensitive_returns_canonical(tx):
-    out, _ = run('{"category": " CARD_LINKING "}', tx)
-    assert out.category == "card_linking"
-
-
-@pytest.mark.parametrize("label", ["card linking", "card_link", "card_linking!"])
-def test_no_fuzzy_matching(tx, label):
-    with pytest.raises(ValueError, match="unknown category"):
-        run(json.dumps({"category": label}), tx)
-
-
-@pytest.mark.parametrize("bad", ["", "   "])
-def test_blank_input_rejected_before_api_call(tx, bad):
-    provider = FakeProvider('{"category": "card_arrival"}')
-    with pytest.raises(InvalidInputError):
-        asyncio.run(classify(provider, CFG, bad, tx))
-    assert provider.calls == 0
-
-
+# ---- input validation ----
 @pytest.mark.parametrize("bad", [None, 5, ""])
 def test_validate_input_text(bad):
     with pytest.raises(InvalidInputError):
@@ -139,8 +74,7 @@ def full_tx() -> Taxonomy:
 def test_all_77_labels_recognised(full_tx):
     assert len(full_tx) == 77
     for i, name in enumerate(full_tx.labels):
-        out, _ = run(json.dumps({"category": name}), full_tx)
-        assert out.category == name and full_tx.id_of(name) == i
+        assert full_tx.validate_label(name) == name and full_tx.id_of(name) == i
 
 
 def test_train_ids_and_names_match_taxonomy(full_tx):

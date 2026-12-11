@@ -79,6 +79,12 @@ def main() -> int:
     path = save_report(report, rep_dir)
 
     agg, c = report["aggregate"], report["counts"]
+
+    # Inputs for export_predictions.py and real_regressions.py.
+    (rep_dir / "tfidf_baseline_dev_predictions.jsonl").write_text(
+        "".join(json.dumps(r) + "\n" for r in records), encoding="utf-8")
+    (rep_dir / "tfidf_baseline_dev_report.json").write_text(
+        json.dumps({"dev_fingerprint": sha256(d / "dev.jsonl"), "metrics": agg}, indent=2), encoding="utf-8")
     print(f"answered={c['answered']}/{c['total']} correct={c['correct']}")
     print(f"accuracy={agg['accuracy']:.4f} macro_f1={agg['macro_f1']:.4f} weighted_f1={agg['weighted_f1']:.4f}")
     print(f"saved: {path}")

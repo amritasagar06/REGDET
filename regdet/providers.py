@@ -47,12 +47,11 @@ class OpenAIProvider:
     def __init__(self):
         if not os.getenv("OPENAI_API_KEY"):
             raise RuntimeError("OPENAI_API_KEY is not set. Put it in .env or use --provider mock.")
-        from openai import AsyncOpenAI
+        from openai import AsyncOpenAI, Timeout  # matches whichever HTTP library the SDK uses
         base = os.getenv("OPENAI_BASE_URL") or None  # empty = official OpenAI
-        import httpx
         timeout = float(os.getenv("REQUEST_TIMEOUT") or 60)  # seconds; the SDK default is 600
         self.client = AsyncOpenAI(base_url=base, max_retries=0,  # we do our own retrying below
-                                  timeout=httpx.Timeout(timeout, connect=5.0))
+                                  timeout=Timeout(timeout, connect=5.0))
         self.json_mode = True  # switched off automatically if the service rejects it
         self.rpm = float(os.getenv("REQUESTS_PER_MINUTE") or 0)  # 0 = no throttling
         self._lock = asyncio.Lock()

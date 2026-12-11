@@ -70,7 +70,6 @@ dataset {e(run.dataset_version)} · {e(run.timestamp)} · run <code>{e(run.run_i
 
     pct = lambda v: f"{v:.1%}"
     body += "<h2>Scorecard</h2><table><tr><th></th><th>Baseline</th><th>This run</th><th>Δ</th></tr>"
-    b = cmp
     if cmp:
         body += row(f"Pass rate (on {cmp.n_compared} compared cases)", cmp.base_rate, cmp.cur_rate, pct)
         if cmp.n_compared != len(run.results):

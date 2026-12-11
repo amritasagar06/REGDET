@@ -8,7 +8,7 @@ be reported as INCONCLUSIVE instead of a model regression.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 

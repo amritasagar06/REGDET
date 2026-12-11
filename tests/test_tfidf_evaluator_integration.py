@@ -22,8 +22,3 @@ def test_baseline_dataset_hash_matches_llm_pipeline():
     from regdet.io import dataset_hash, load_dataset
     _, cases = load_dataset("data/banking77/dev.jsonl")
     assert dataset_hash(cases) == "f6510d970b60"
-
-def test_baseline_dataset_hash_matches_llm_pipeline():
-    from regdet.io import dataset_hash, load_dataset
-    _, cases = load_dataset("data/banking77/dev.jsonl")
-    assert dataset_hash(cases) == "f6510d970b60"

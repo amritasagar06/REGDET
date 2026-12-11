@@ -1,12 +1,12 @@
 """Compare two saved prediction files.  Exit codes: 0 PASS/WARNING, 1 FAILED, 2 pairing error, 3 INCONCLUSIVE."""
 import sys
 from pathlib import Path as _P
+
 sys.path.insert(0, str(_P(__file__).resolve().parents[1]))
 import argparse
 import sys
 
-from regdet.evaluation.regression import (PairingError, PredictionSet, RegressionConfig,
-                                          Status, compare)
+from regdet.evaluation.regression import PairingError, PredictionSet, RegressionConfig, Status, compare
 
 
 def main() -> int:

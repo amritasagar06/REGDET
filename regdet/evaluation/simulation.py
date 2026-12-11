@@ -6,7 +6,7 @@ from typing import Callable
 
 import numpy as np
 
-from .regression import INVALID, PredictionSet, RegressionConfig, Status, compare
+from .regression import PredictionSet, RegressionConfig, Status, compare
 
 
 def _wrong_label(rng, labels, true):

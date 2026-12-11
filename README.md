@@ -1,54 +1,118 @@
-# REGDET
+![REGDET](docs/banner.png)
 
-LLM regression detector. Full README is rewritten on Day 10.
+# REGDET: catch LLM regressions before they ship
+
+[![ci](https://github.com/amritasagar06/REGDET/actions/workflows/ci.yml/badge.svg)](https://github.com/amritasagar06/REGDET/actions/workflows/ci.yml)
+
+A changed prompt or model can make an AI feature worse without any error being raised, and a
+single accuracy number can hide which cases broke. REGDET runs the old and new versions on the
+same labelled examples, measures the difference, and reports whether it is a real drop, noise,
+or an invalid measurement (for example a provider outage).
+
+The task is classifying banking customer messages into 77 intents (BANKING77).
+
+## What is implemented
+
+| Part | What it does |
+|---|---|
+| Classifiers | LLM (any OpenAI-compatible API) and a TF-IDF + logistic regression baseline |
+| Evaluation | Accuracy, macro/weighted precision, recall and F1, per-intent metrics, confusion matrix |
+| Regression detector | Paired macro-F1 delta with bootstrap CI and McNemar test |
+| Operations | Latency, tokens, estimated cost, call and cost limits, resumable LLM runs |
+| Delivery | Streamlit dashboard, GitHub Actions, non-root Docker image |
+
+**Experimental:** the detector thresholds are chosen values, not statistically calibrated.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    D[BANKING77 splits] --> L[LLM classifier]
+    D --> T[TF-IDF baseline]
+    L --> P[Per-example predictions]
+    T --> P
+    P --> E[Evaluator]
+    P --> R[Regression detector]
+    E --> F[(JSON reports)]
+    R --> F
+    F --> S[Streamlit dashboard]
+```
+
+## Quick start
+
+Python 3.11. No API key is needed for these steps.
+
+```bash
+git clone https://github.com/amritasagar06/REGDET
+cd REGDET
+python -m venv .venv
+source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+python -m pytest -q -m "not network"
+ruff check .
+
+# demo: an unchanged candidate passes, a degraded one fails
+python scripts/ci_eval.py
+
+# baseline model, induced regressions and dashboard
+python scripts/run_tfidf_baseline.py
+python scripts/real_regressions.py --out reports/real_regressions_local.json
+streamlit run dashboard/app.py
+```
+
+`ci_eval.py` uses a fake model client, so it tests the pipeline, not model or prompt quality.
+
+## Using a real LLM
+
+Copy `.env.example` to `.env` and set `OPENAI_API_KEY` (a free Groq key works). Never commit `.env`.
+
+```bash
+python scripts/run_tfidf_baseline.py            # needed first: writes the paired baseline
+python scripts/export_predictions.py --limit 10 # smoke test, 10 calls
+python scripts/export_predictions.py            # 385 calls, resumable
+python scripts/regdet_compare.py --baseline reports/predictions/tfidf_dev.json --candidate reports/predictions/llm_dev.json
+```
+
+## Docker
+
+```bash
+docker build -t regdet .
+docker run --rm regdet                      # offline pass/fail check
+docker run --rm -p 8501:8501 -v "${PWD}/reports:/app/reports" regdet \
+  streamlit run dashboard/app.py --server.address 0.0.0.0
+```
+
+## CI
+
+One workflow, three jobs: `test` (lint, secret scan, unit tests), `eval` (offline pass/fail check
+on a fixed 385-example dev subset) and `docker` (build, run, non-root check).
+CI makes no paid API calls and needs no key.
 
 ## Dataset
 
-REGDET uses **PolyAI/banking77** (77 banking intents, CC-BY-4.0, attribution: PolyAI).
+[PolyAI/banking77](https://huggingface.co/datasets/PolyAI/banking77) by PolyAI, licensed CC-BY-4.0
+(Casanueva et al., 2020, *Efficient Intent Detection with Dual Sentence Encoders*).
 
-- Source: https://huggingface.co/datasets/PolyAI/banking77
-- Split: original train (10,003) is split 80/20 into train (8,002) and dev (2,001), stratified, seed 42. The original test split (3,080) is untouched and reserved for final evaluation. Never tune against it.
-- Regenerate: `python scripts/prepare_banking77.py`
-- Provenance, hashes and checks: `data/banking77/data_card.md`
+- The original train split (10,003) is split 80/20 into train (8,002) and dev (2,001), stratified, seed 42.
+- The original test split (3,080) is untouched and reserved for final evaluation. Never tune against it.
+- Regenerate: `python scripts/prepare_banking77.py`. Hashes and checks: `data/banking77/data_card.md`.
+- Known duplicates (reported, not removed): 3 within train, 1 within test, 1 shared train/dev,
+  5 shared train/test, 2 shared dev/test.
 
-Known data issues (reported, not removed): 3 exact duplicate texts within train, 1 within test, 1 shared train/dev, 5 shared train/test, 2 shared dev/test.
+## How the detector decides
 
-The mock provider is an oracle (it returns gold labels), so mock runs test the pipeline, not model quality.
+Baseline and candidate must share the dataset fingerprint, label order and example IDs; a mismatch
+is an error. Invalid outputs and API failures count as wrong and are never dropped. The confidence
+interval is a paired bootstrap over examples (2,000 resamples, seed 42).
 
-## Regression detection
-
-REGDET compares a baseline and a candidate on the *same* examples (same dataset
-fingerprint, label order and example IDs; a mismatch is a hard error).
-
-- **Metric:** macro-F1 delta over all 77 intents. Invalid outputs and API failures count
-  as wrong predictions and are never dropped.
-- **Uncertainty:** paired bootstrap CI over examples (2,000 resamples, seed 42). A McNemar
-  test on per-example correctness is reported as a supplementary signal.
-- **Statuses:**
-  - `FAILED`: drop ≥ 0.03 and the CI upper bound is below 0.
-  - `WARNING`: drop ≥ 0.01 (CI may include 0).
-  - `PASS`: otherwise (an improvement is also PASS; the detector only flags drops).
-  - `INCONCLUSIVE`: fewer than 200 examples or more than 5% invalid/failed outputs, so a
-    provider problem is not reported as a model regression.
-- **Thresholds** are configurable in `RegressionConfig`.
-
-### Reproduce
-
-```
-python scripts/export_predictions.py          # paired TF-IDF/LLM predictions (385-example dev subset, resumable)
-python scripts/regdet_compare.py --baseline reports/predictions/tfidf_dev.json --candidate reports/predictions/llm_dev.json
-python scripts/validate_detector.py --base reports/predictions/tfidf_dev.json
-python scripts/export_predictions.py --tag run2 --min-interval 10   # second identical LLM run
-python scripts/aa_llm_noise.py --a reports/predictions/llm_dev.json --b reports/predictions/llm_dev_run2.json
-python scripts/real_regressions.py            # induced real regressions, full dev set, no API
-```
-
-`python scripts/real_regressions.py --with-embeddings` needs `sentence-transformers`, which
-conflicts with the `huggingface-hub` version required by `datasets`. Run it in a separate
-environment (`python -m venv .venv-embeddings`, then `pip install numpy scikit-learn scipy sentence-transformers`).
-The results below were reproduced identically in that clean environment.
+- `FAILED`: macro-F1 drop of at least 0.03 and the CI upper bound below 0.
+- `WARNING`: drop of at least 0.01.
+- `PASS`: otherwise, including improvements.
+- `INCONCLUSIVE`: fewer than 200 examples, or more than 5% invalid or failed outputs.
 
 ## Results
+
+All numbers are **dev split** results. The test split has not been used.
 
 ### Detector validation (simulated candidates)
 Candidates derived from the real TF-IDF dev predictions (385-example stratified
@@ -85,7 +149,8 @@ The regressions are induced, but each is a genuinely retrained model. Dev-set re
 ### TF-IDF vs LLM (dev subset, n=385)
 `openai/gpt-oss-20b` (Groq), prompt `788bfd5e`: macro-F1 0.8128 vs 0.8385 for TF-IDF
 (Δ -0.026, 95% CI [-0.076, +0.021]); status WARNING, not significant. 4.4% of LLM calls
-returned unusable JSON.
+returned unusable JSON. Settings: temperature 0, JSON mode on. The prediction files for this
+comparison are not committed, so reproducing it needs your own API key.
 
 ### LLM run-to-run noise (A/A)
 Two runs of the identical configuration on the same 385-example dev subset: 375/385
@@ -93,14 +158,35 @@ predictions identical (97.4%); 358/362 (98.9%) among examples valid in both runs
 Macro-F1 on those differed by -0.002 (95% CI [-0.012, +0.006]). The unusable-JSON rate
 varied between runs (4.4% vs 6.0%), so a run can cross the 5% INCONCLUSIVE limit by chance.
 
+## Reproducing the experiments
+
+```bash
+python scripts/run_tfidf_baseline.py
+python scripts/real_regressions.py           # no API; overwrites reports/real_regressions.json
+python scripts/validate_detector.py --base reports/predictions/tfidf_dev.json   # after export_predictions.py
+python scripts/export_predictions.py --tag run2 --min-interval 10
+python scripts/aa_llm_noise.py --a reports/predictions/llm_dev.json --b reports/predictions/llm_dev_run2.json
+```
+
+The MiniLM row needs `--with-embeddings` in a separate environment, because `sentence-transformers`
+conflicts with the versions `datasets` needs:
+`pip install numpy scikit-learn scipy sentence-transformers`.
+
 ## Limitations
 
-- The simulated scenarios are not a statistical calibration of the thresholds. The induced
-  regressions are deliberate retrains, not natural drift or a provider model update.
-- The LLM comparisons use 385 examples: CIs are wide, only large regressions are detected
-  reliably, and per-intent comparisons (5 examples each) are noisy.
-- LLM output is not exactly repeatable at `temperature=0`: some failed calls succeeded on
-  retry, and the unusable-JSON rate differed between two identical runs.
-- Results depend on one provider and model snapshot. Groq's free tier (200k tokens/day,
-  8k tokens/minute) limits a full 385-example run to about one day's budget.
-- All reported numbers are dev-set results. The test split has not been used.
+- **Dataset scope:** one English, single-domain benchmark of short messages. Results may not
+  carry over to other tasks.
+- **Model variability:** output is not exactly repeatable at `temperature=0`, and the
+  unusable-JSON rate changes between identical runs.
+- **Provider dependency:** one provider and one model. Groq's free-tier limits restrict run size.
+- **Cost figures** are estimates from `config/pricing.json` (see its `as_of` date).
+- **Statistics:** thresholds are not calibrated. The 385-example LLM comparisons have wide
+  intervals, and per-intent results (5 examples each) are noisy.
+- **Induced regressions** are deliberate retrains, not natural drift or a provider model update.
+- **CI** uses a fake model client, so it cannot judge the quality of a prompt change.
+
+## Future work
+
+- Final evaluation on the held-out test split.
+- Set up Slack alerts.
+- Live LLM evaluation in CI with a same-provider baseline.

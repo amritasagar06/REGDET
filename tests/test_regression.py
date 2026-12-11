@@ -88,7 +88,8 @@ def test_pairing_errors(base):
         compare(base, replace(base, ids=list(reversed(base.ids))), CFG)
     with pytest.raises(PairingError):
         compare(base, replace(base, labels=list(reversed(base.labels))), CFG)
-    yt = list(base.y_true); yt[0] = base.labels[1] if yt[0] != base.labels[1] else base.labels[2]
+    yt = list(base.y_true)
+    yt[0] = base.labels[1] if yt[0] != base.labels[1] else base.labels[2]
     with pytest.raises(PairingError):
         compare(base, replace(base, y_true=yt), CFG)
 

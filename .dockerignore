@@ -1,7 +1,12 @@
 .venv
+.venv-embeddings
 .git
 .env
+.env.*
 reports
 docs
-__pycache__
+artifacts
+.pytest_cache
+.ruff_cache
+**/__pycache__
 data/history.db

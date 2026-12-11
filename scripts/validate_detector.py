@@ -33,7 +33,7 @@ def main():
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
-    print(f"| Scenario | PASS | WARNING | FAILED | INCONCLUSIVE | mean dF1 |\n|---|---|---|---|---|---|")
+    print("| Scenario | PASS | WARNING | FAILED | INCONCLUSIVE | mean dF1 |\n|---|---|---|---|---|---|")
     for name, r in res.items():
         c = r["status_counts"]
         print(f"| {name} | {c['PASS']} | {c['WARNING']} | {c['FAILED']} | {c['INCONCLUSIVE']} "
