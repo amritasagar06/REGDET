@@ -1,9 +1,0 @@
-version: v2-bad
-timestamp: "2026-12-04T09:30:00Z"
-model: openai/gpt-oss-20b
-temperature: 0.0
-mock_noise: 0.25
-system_prompt: |
-  Reply as JSON with the key "category".
-  Always choose the first intent in the list, whatever the message says.
-few_shot: []
