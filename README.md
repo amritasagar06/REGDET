@@ -23,6 +23,20 @@ The task is classifying banking customer messages into 77 intents (BANKING77).
 
 **Experimental:** the detector thresholds are chosen values, not statistically calibrated.
 
+## Screenshots
+
+Comparing the LLM with the TF-IDF baseline:
+
+![Dashboard comparison view showing a WARNING verdict](docs/dashboard-compare.png)
+
+A single run over the 2,001-example dev split:
+
+![Dashboard run view with macro-F1, accuracy and weighted-F1](docs/dashboard-run.png)
+
+The Docker image running the offline check (`regdet-check`, finished) and the dashboard (`regdet-dashboard`):
+
+![Docker Desktop showing the two REGDET containers](docs/docker-desktop.png)
+
 ## Architecture
 
 ```mermaid
@@ -64,7 +78,13 @@ streamlit run dashboard/app.py
 
 ## Using a real LLM
 
-Copy `.env.example` to `.env` and set `OPENAI_API_KEY` (a free Groq key works). Never commit `.env`.
+Copy `.env.example` to `.env`. Never commit `.env`.
+
+| Variable | Purpose |
+|---|---|
+| `OPENAI_API_KEY` | Provider key (a free Groq key works) |
+| `OPENAI_BASE_URL` | OpenAI-compatible endpoint |
+| `REGDET_MODEL` | Model name |
 
 ```bash
 python scripts/run_tfidf_baseline.py            # needed first: writes the paired baseline
@@ -77,10 +97,11 @@ python scripts/regdet_compare.py --baseline reports/predictions/tfidf_dev.json -
 
 ```bash
 docker build -t regdet .
-docker run --rm regdet                      # offline pass/fail check
-docker run --rm -p 8501:8501 -v "${PWD}/reports:/app/reports" regdet \
-  streamlit run dashboard/app.py --server.address 0.0.0.0
+docker run --rm regdet    # offline pass/fail check
+docker run --rm -p 8501:8501 -v "${PWD}/reports:/app/reports" regdet streamlit run dashboard/app.py --server.address 0.0.0.0
 ```
+
+Open http://localhost:8501. If that port is taken, use `-p 8502:8501` and open port 8502.
 
 ## CI
 
@@ -113,6 +134,12 @@ interval is a paired bootstrap over examples (2,000 resamples, seed 42).
 ## Results
 
 All numbers are **dev split** results. The test split has not been used.
+
+### TF-IDF baseline (full dev set, n=2,001)
+
+| Accuracy | Macro-F1 | Weighted-F1 |
+|---|---|---|
+| 0.8771 | 0.8719 | 0.8773 |
 
 ### Detector validation (simulated candidates)
 Candidates derived from the real TF-IDF dev predictions (385-example stratified
@@ -149,8 +176,13 @@ The regressions are induced, but each is a genuinely retrained model. Dev-set re
 ### TF-IDF vs LLM (dev subset, n=385)
 `openai/gpt-oss-20b` (Groq), prompt `788bfd5e`: macro-F1 0.8128 vs 0.8385 for TF-IDF
 (Δ -0.026, 95% CI [-0.076, +0.021]); status WARNING, not significant. 4.4% of LLM calls
-returned unusable JSON. Settings: temperature 0, JSON mode on. The prediction files for this
-comparison are not committed, so reproducing it needs your own API key.
+returned unusable JSON. Accuracy was 0.8052 vs 0.8390. Settings: temperature 0, JSON mode on.
+
+Operations for this run: latency p50 567 ms and p95 950 ms (last model call of each request),
+122 retries, no API errors, estimated cost US$0.032. The cost is a lower bound because 14 calls
+returned no token usage.
+
+The paired predictions are in `reports/predictions/`, so this comparison reproduces without a key.
 
 ### LLM run-to-run noise (A/A)
 Two runs of the identical configuration on the same 385-example dev subset: 375/385
@@ -163,7 +195,9 @@ varied between runs (4.4% vs 6.0%), so a run can cross the 5% INCONCLUSIVE limit
 ```bash
 python scripts/run_tfidf_baseline.py
 python scripts/real_regressions.py           # no API; overwrites reports/real_regressions.json
-python scripts/validate_detector.py --base reports/predictions/tfidf_dev.json   # after export_predictions.py
+python scripts/regdet_compare.py --baseline reports/predictions/tfidf_dev.json --candidate reports/predictions/llm_dev.json   # no API
+python scripts/validate_detector.py --base reports/predictions/tfidf_dev.json   # no API
+# the two commands below need an API key
 python scripts/export_predictions.py --tag run2 --min-interval 10
 python scripts/aa_llm_noise.py --a reports/predictions/llm_dev.json --b reports/predictions/llm_dev_run2.json
 ```
@@ -188,5 +222,5 @@ conflicts with the versions `datasets` needs:
 ## Future work
 
 - Final evaluation on the held-out test split.
-- Set up Slack alerts.
+- Slack alerts for regression verdicts.
 - Live LLM evaluation in CI with a same-provider baseline.
