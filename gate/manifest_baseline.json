@@ -1,0 +1,24 @@
+{
+  "created_at": "2026-12-15T09:17:36+00:00",
+  "commit": "625c20d",
+  "run_id": "llm-openai_gpt-oss-20b-788bfd5e",
+  "model": "openai/gpt-oss-20b",
+  "prompt_version": "788bfd5e",
+  "prompt_sha256": "788bfd5e4ff69ade8541de0fe4732e27bcac256117ee57cf2b9f894bfab9d956",
+  "dataset_sha256": "05dcd0eefbbe36a3d83ba1db9e0065b4138844179b6ed2af0c40a60c00239817",
+  "labels_sha256": "533aeccde1ffc2c6db1e935ee3d7bd4cf5edf8aa95e7e9f2909e1290c5f49ecc",
+  "example_set_fingerprint": "da4c054cb8f46c9f",
+  "n_examples": 385,
+  "config": {
+    "model": "openai/gpt-oss-20b",
+    "prompt": "prompts/banking77_classifier.txt",
+    "data": "data/banking77/dev.jsonl",
+    "labels": "data/banking77/labels.json",
+    "recordings": "gate/recordings.jsonl",
+    "baseline": "gate/baseline.json",
+    "max_tokens": 512,
+    "json_mode": true,
+    "n_per_class": 5,
+    "seed": 42
+  }
+}
