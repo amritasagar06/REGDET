@@ -13,12 +13,15 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import logging
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
-from .evaluation.regression import INVALID, PairingError, PredictionSet, Status, compare
+from .evaluation.regression import PairingError, PredictionSet, Status, compare
+from .manifest import build_manifest, write_manifest
+from .records import PredictionRecord, to_prediction_set
 from .replay import CacheMiss, RecordingClient, Recordings, ReplayClient, request_key
 from .subset import stratified_subset
 from .systems.llm_classifier import LLMClassifier, client_from_env, load_prompt_template
@@ -63,6 +66,10 @@ class Gate:
                              max_tokens=c.max_tokens, json_mode=c.json_mode, **kwargs)
 
     @property
+    def prompt_version(self) -> str:
+        return self.classifier(client=None).prompt_version
+
+    @property
     def fingerprint(self) -> str:
         body = [self.labels, [[e["id"], e["text"], e["label_name"]] for e in self.examples]]
         return hashlib.sha256(json.dumps(body).encode("utf-8")).hexdigest()[:16]
@@ -78,12 +85,10 @@ class Gate:
                 missing.append(ex)
         if missing:
             return None, missing
-        return PredictionSet(
-            run_id=f"llm-{self.config.model.replace('/', '_')}-{clf.prompt_version}",
-            dataset_fingerprint=self.fingerprint, labels=self.labels,
-            ids=[e["id"] for e in self.examples], y_true=[e["label_name"] for e in self.examples],
-            y_pred=[p.label or INVALID for p in preds], ok=[p.label is not None for p in preds],
-            status=[p.status.value for p in preds]), []
+        records = [PredictionRecord.from_llm(e["id"], e["label_name"], p)
+                   for e, p in zip(self.examples, preds)]
+        run_id = f"llm-{self.config.model.replace('/', '_')}-{clf.prompt_version}"
+        return to_prediction_set(run_id, self.fingerprint, self.labels, records), []
 
 
 def _required(message: str) -> int:
@@ -114,10 +119,12 @@ def approve(gate: Gate, baseline_path: str) -> int:
     if candidate is None:
         return _required(f"{len(missing)} requests have no recording.")
     candidate.save(baseline_path)
+    manifest_path = Path(baseline_path).with_name("manifest_baseline.json")
+    write_manifest(manifest_path, build_manifest(asdict(gate.config), candidate, gate.prompt_version))
     invalid = candidate.statuses.count("invalid_output")
     correct = sum(t == p for t, p in zip(candidate.y_true, candidate.y_pred))
     print(f"Approved {candidate.run_id}: {correct}/{len(candidate.ids)} correct, {invalid} invalid "
-          f"-> {baseline_path}")
+          f"-> {baseline_path} (+ manifest_baseline.json)")
     return EXIT_OK
 
 
@@ -145,7 +152,7 @@ def seed(gate: Gate, checkpoint_path: str) -> int:
     with open(checkpoint_path, encoding="utf-8") as f:
         saved = {r["example_id"]: r for r in map(json.loads, filter(str.strip, f))}
     c = gate.config
-    version = gate.classifier(client=None).prompt_version
+    version = gate.prompt_version
     used = 0
     for ex in gate.examples:
         r = saved.get(ex["id"])
@@ -178,6 +185,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--baseline", help="override the baseline path (CI uses the target branch's)")
     ap.add_argument("--min-interval", type=float, default=2.0, help="record: seconds between calls")
     a = ap.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
     gate = Gate(load_config(a.config))
     baseline = a.baseline or gate.config.baseline

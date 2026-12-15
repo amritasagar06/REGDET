@@ -11,3 +11,5 @@ artifacts/*/model.joblib
 .ruff_cache/
 *.egg-info/
 build/
+.coverage
+.mypy_cache/

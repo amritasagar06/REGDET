@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import random
 import re
@@ -14,6 +15,8 @@ from enum import Enum
 from pathlib import Path
 
 import openai
+
+log = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "https://api.groq.com/openai/v1"
 DEFAULT_MODEL = "openai/gpt-oss-20b"  # override with REGDET_MODEL; check Groq's current model list
@@ -188,7 +191,10 @@ class LLMClassifier:
             except Exception as exc:  # noqa: BLE001 - boundary: must not crash a run
                 latency = (time.perf_counter() - t0) * 1000
                 if is_transient(exc) and attempts <= self.max_retries:
-                    self._sleep(self._backoff(attempts))
+                    delay = self._backoff(attempts)
+                    log.warning("transient %s (attempt %d of %d); retrying in %.1fs",
+                                type(exc).__name__, attempts, self.max_retries + 1, delay)
+                    self._sleep(delay)
                     continue
                 if is_unusable_generation(exc):
                     body = getattr(exc, "body", None)

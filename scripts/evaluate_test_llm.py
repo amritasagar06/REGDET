@@ -32,6 +32,7 @@ def main() -> int:
     if code:
         return code
     preds, _ = gate.replay()
+    assert preds is not None  # record() returned 0, so nothing is missing
     results = [CaseResult(case_id=i, expected_category=t, predicted_category=p if ok else None,
                           error=None if ok else "no category: invalid output")
                for i, t, p, ok in zip(preds.ids, preds.y_true, preds.y_pred, preds.ok)]

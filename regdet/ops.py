@@ -107,6 +107,7 @@ def summarize_records(rows: list[dict], pricing: Pricing | None = None) -> dict:
     with_usage = [r for r in responded if _has_usage(r)]
     missing = len(responded) - len(with_usage)
 
+    p50, p95 = percentile(lats, 50), percentile(lats, 95)
     cost = {
         "currency": "USD", "is_estimate": True, "partial": missing > 0,
         "estimated_total_usd": None, "estimated_per_100_examples_usd": None,
@@ -115,7 +116,7 @@ def summarize_records(rows: list[dict], pricing: Pricing | None = None) -> dict:
                  "calls without usage data excluded",
     }
     if pricing and with_usage:
-        total = sum(record_cost(pricing, r) for r in with_usage)
+        total = sum(c for r in with_usage if (c := record_cost(pricing, r)) is not None)
         cost["estimated_total_usd"] = round(total, 6)
         cost["estimated_per_100_examples_usd"] = round(total / len(with_usage) * 100, 6)
 
@@ -131,8 +132,8 @@ def summarize_records(rows: list[dict], pricing: Pricing | None = None) -> dict:
         "latency_ms": {
             "n": len(lats),
             "mean": round(sum(lats) / len(lats), 1) if lats else None,
-            "p50": None if not lats else round(percentile(lats, 50), 1),
-            "p95": None if not lats else round(percentile(lats, 95), 1),
+            "p50": None if p50 is None else round(p50, 1),
+            "p95": None if p95 is None else round(p95, 1),
             "max": round(max(lats), 1) if lats else None,
             "basis": "last model call; ok and invalid_output records only",
         },
