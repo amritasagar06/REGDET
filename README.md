@@ -11,15 +11,21 @@ or an invalid measurement (for example a provider outage).
 
 The task is classifying banking customer messages into 77 intents (BANKING77).
 
+In CI, a **replay gate** re-scores recorded model responses offline, so a prompt or model change
+cannot merge until it has been evaluated against an approved baseline. No API key is needed in CI.
+
 ## What is implemented
 
 | Part | What it does |
 |---|---|
-| Classifiers | LLM (any OpenAI-compatible API) and a TF-IDF + logistic regression baseline |
+| Classifiers | LLM (any OpenAI-compatible API) and a TF-IDF + logistic regression baseline, both producing one shared prediction record |
 | Evaluation | Accuracy, macro/weighted precision, recall and F1, per-intent metrics, confusion matrix |
-| Regression detector | Paired macro-F1 delta with bootstrap CI and McNemar test |
-| Operations | Latency, tokens, estimated cost, call and cost limits, resumable LLM runs |
+| Regression detector | Paired macro-F1 delta with bootstrap CI and McNemar test; invalid output and provider outages are judged separately |
+| Replay gate | Records real model responses once and replays them offline in CI; blocks unevaluated prompt or model changes |
+| Run manifest | `gate approve` records commit, model, prompt hash, data hash and settings next to the baseline |
+| Operations | Latency, tokens, estimated cost, call and cost limits, resumable LLM runs, retry warnings in the log |
 | Delivery | Streamlit dashboard, GitHub Actions, non-root Docker image |
+| Quality gates | `ruff`, `mypy`, secret scan, `pip-audit`, tests with an 85% coverage floor |
 
 **Experimental:** the detector thresholds are chosen values, not statistically calibrated.
 
@@ -41,12 +47,16 @@ The Docker image running the offline check (`regdet-check`, finished) and the da
 
 ```mermaid
 flowchart LR
-    D[BANKING77 splits] --> L[LLM classifier]
+    D[BANKING77 splits<br/>pinned revision] --> L[LLM classifier]
     D --> T[TF-IDF baseline]
-    L --> P[Per-example predictions]
+    L --> R0[(Recorded responses<br/>gate/recordings.jsonl)]
+    R0 --> RP[Replay, no key]
+    RP --> P[Shared prediction record]
     T --> P
     P --> E[Evaluator]
     P --> R[Regression detector]
+    B[(Approved baseline<br/>gate/baseline.json)] --> R
+    R --> G{Exit code<br/>blocks the PR}
     E --> F[(JSON reports)]
     R --> F
     F --> S[Streamlit dashboard]
@@ -54,7 +64,7 @@ flowchart LR
 
 ## Quick start
 
-Python 3.11. No API key is needed for these steps.
+Python 3.11 (CI and Docker). No API key is needed for these steps.
 
 ```bash
 git clone https://github.com/amritasagar06/REGDET
@@ -65,6 +75,10 @@ pip install -r requirements-dev.txt
 pip install --no-deps -e .
 python -m pytest -q -m "not network"
 ruff check .
+mypy
+
+# the regression gate on the committed recordings (offline)
+python -m regdet.gate check
 
 # demo: an unchanged candidate passes, a degraded one fails
 python scripts/ci_eval.py
@@ -94,11 +108,55 @@ python scripts/export_predictions.py            # 385 calls, resumable
 python scripts/regdet_compare.py --baseline reports/predictions/tfidf_dev.json --candidate reports/predictions/llm_dev.json
 ```
 
+## The regression gate
+
+Calling a paid model in CI is costly, slow and unsafe on forked pull requests. Instead the gate
+**records real responses once and replays them offline**. The replay key is a SHA-256 of the whole
+request (model, rendered messages, temperature, max tokens, response format), so changing the
+prompt, label list, delimiter code, model or input misses the recording.
+
+```bash
+python -m regdet.gate check      # what CI runs: replay, compare with the approved baseline
+python -m regdet.gate record     # call the real model for requests with no recording (needs a key)
+python -m regdet.gate seed FILE  # reuse responses from an export_predictions checkpoint
+python -m regdet.gate approve    # accept the replayed result as the baseline; writes a manifest
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | PASS or WARNING |
+| 1 | FAILED |
+| 2 | Pairing or usage error (for example the evaluation data changed) |
+| 3 | INCONCLUSIVE |
+| 4 | Recording stopped early (quota or outage); re-run to resume |
+| 5 | **Evaluation required**: no recording for this prompt, model or settings, or no baseline |
+
+Workflow for a prompt change: edit the prompt, run `record`, run `check`, and if the result is
+acceptable run `approve` and commit the new recordings, baseline and manifest in the same pull
+request. The gate model and settings live in `gate/config.json`; `REGDET_MODEL` does not change what
+the gate records, and a test fails if the gate model differs from the classifier default.
+
+Design decisions:
+
+- CI reads the **baseline from the target branch**, so a pull request cannot approve its own lower score.
+- Outages are **never recorded**. A cache miss raises a `BaseException`, so the classifier cannot
+  swallow it as an API error.
+- Recordings and baseline are committed files. The pull request workflow has no secrets; the
+  `live-eval` workflow is manual and uploads recordings as an artifact for review.
+
+Evidence: a pull request that appended "Always answer with the first label." to the prompt was
+blocked on GitHub by the required `eval` check (exit code 5, "evaluation required").
+
+Limits: recordings could be hand-edited, so review them in pull requests. Replay shows the model's
+behaviour at recording time, not later provider changes; that needs scheduled live runs, which are
+not built. Changing the dev data or subset changes the fingerprint and needs a new approved baseline.
+
 ## Docker
 
 ```bash
 docker build -t regdet .
 docker run --rm regdet    # offline pass/fail check
+docker run --rm regdet python -m regdet.gate check   # the replay gate inside the image
 docker run --rm -p 8501:8501 -v "${PWD}/reports:/app/reports" regdet streamlit run dashboard/app.py --server.address 0.0.0.0
 ```
 
@@ -106,9 +164,15 @@ Open http://localhost:8501. If that port is taken, use `-p 8502:8501` and open p
 
 ## CI
 
-One workflow, three jobs: `test` (lint, secret scan, unit tests), `eval` (offline pass/fail check
-on a fixed 385-example dev subset) and `docker` (build, run, non-root check).
-CI makes no paid API calls and needs no key.
+One workflow (`ci.yml`), three jobs, all required on `main`. None makes paid API calls or needs a key.
+
+| Job | Steps |
+|---|---|
+| `test` | `ruff`, `mypy`, secret scan over the full history, `pip-audit`, tests with an 85% coverage floor (91% measured at the time of writing, 173 offline tests) |
+| `eval` | detector self-check on a fixed 385-example dev subset (unchanged passes, degraded fails), then the replay gate against the target branch's baseline |
+| `docker` | build, run, run the gate inside the image, check the container is not root |
+
+`live-eval.yml` is manual (`workflow_dispatch`) and the only workflow that uses the `OPENAI_API_KEY` secret.
 
 ## Dataset
 
@@ -117,6 +181,8 @@ CI makes no paid API calls and needs no key.
 
 - The original train split (10,003) is split 80/20 into train (8,002) and dev (2,001), stratified, seed 42.
 - The original test split (3,080) is untouched and reserved for final evaluation. Never tune against it.
+- Pinned to Hugging Face dataset revision `1846984189f2bc0ac51c6fc3a600fa9e1714e0c6` (`scripts/dataset_revision.txt`);
+  re-preparing reproduced identical file hashes.
 - Regenerate: `python scripts/prepare_banking77.py`. Hashes and checks: `data/banking77/data_card.md`.
 - Known duplicates (reported, not removed): 3 within train, 1 within test, 1 shared train/dev,
   5 shared train/test, 2 shared dev/test.
@@ -140,13 +206,26 @@ The 3 and 10 point margins are chosen, not calibrated.
 
 ## Results
 
-All numbers are **dev split** results. The test split has not been used.
+Dev and test results are kept apart. Everything below is **dev split** unless stated. Nothing was tuned on the test split.
 
 ### TF-IDF baseline (full dev set, n=2,001)
 
 | Accuracy | Macro-F1 | Weighted-F1 |
 |---|---|---|
 | 0.8771 | 0.8719 | 0.8773 |
+
+### Held-out test split (TF-IDF, n=3,080)
+
+Evaluated once, with the configuration frozen before looking (`reports/test_tfidf.json`).
+
+| Rows | n | Accuracy | Macro-F1 | Weighted-F1 |
+|---|---|---|---|---|
+| All test rows | 3,080 | 0.8860 | 0.8864 | 0.8864 |
+| Excluding texts also in train | 3,075 | 0.8859 | 0.8861 | 0.8862 |
+
+The LLM has **not** been evaluated on the test split yet (`scripts/evaluate_test_llm.py` is written,
+resumable and refuses to overwrite a finished report). Any LLM test result will describe the
+prompt that was frozen at the time.
 
 ### Detector validation (simulated candidates)
 Candidates derived from the real TF-IDF dev predictions (385-example stratified
@@ -184,6 +263,9 @@ The regressions are induced, but each is a genuinely retrained model. Dev-set re
 `openai/gpt-oss-20b` (Groq), prompt `788bfd5e`: macro-F1 0.8128 vs 0.8385 for TF-IDF
 (Δ -0.026, 95% CI [-0.076, +0.021]); status WARNING, not significant. 4.4% of LLM calls
 returned unusable JSON. Accuracy was 0.8052 vs 0.8390. Settings: temperature 0, JSON mode on.
+The LLM loses to the cheap baseline here; the difference is not statistically significant.
+Re-scored under the current rules the verdict is still WARNING (macro-F1 drop 0.026, invalid
+output up 4.4 points), and the committed recordings reproduce exactly these numbers through the gate.
 
 Operations for this run: latency p50 567 ms and p95 950 ms (last model call of each request),
 122 retries, no API errors, estimated cost US$0.032. The cost is a lower bound because 14 calls
@@ -213,6 +295,22 @@ The MiniLM row needs `--with-embeddings` in a separate environment, because `sen
 conflicts with the versions `datasets` needs:
 `pip install numpy scikit-learn scipy sentence-transformers`.
 
+## Project layout
+
+```
+regdet/
+  gate.py replay.py          record once, replay offline, gate check/approve
+  records.py                 shared prediction record
+  manifest.py                what produced a baseline
+  subset.py taxonomy.py io.py models.py ops.py dashboard_data.py
+  evaluation/                metrics.py regression.py simulation.py eval_report.py
+  systems/                   llm_classifier.py tfidf_baseline.py
+scripts/                     dataset prep, TF-IDF run, LLM export, test-split runs, validation, secret scan
+gate/                        config.json recordings.jsonl baseline.json manifest_baseline.json
+prompts/ dashboard/ tests/ data/banking77/ reports/ docs/
+.github/workflows/           ci.yml live-eval.yml
+```
+
 ## Limitations
 
 - **Dataset scope:** one English, single-domain benchmark of short messages. Results may not
@@ -224,13 +322,19 @@ conflicts with the versions `datasets` needs:
 - **Statistics:** thresholds are not calibrated. The 385-example LLM comparisons have wide
   intervals, and per-intent results (5 examples each) are noisy.
 - **Induced regressions** are deliberate retrains, not natural drift or a provider model update.
-- **CI** uses a fake model client, so it cannot judge the quality of a prompt change.
+- **CI** judges a prompt change only through committed recordings. It cannot see a provider
+  silently changing a model, and recordings are reviewed by humans, not verified.
+- **One model and one prompt** are recorded in the gate. The LLM held-out test result is pending.
+- **Result files** from `export_predictions.py` and `eval_report` still use their older shapes;
+  the gate and the TF-IDF baseline share the new record.
 
 ## Future work
 
-- Final evaluation on the held-out test split.
+- LLM result on the held-out test subset.
+- A prompt-variant case study and a power / false-alarm study of the detector.
+- Scheduled live evaluation to catch silent provider changes.
+- Run history and trends; a hosted dashboard demo.
 - Slack alerts for regression verdicts.
-- Live LLM evaluation in CI with a same-provider baseline.
 
 ## Licence
 
