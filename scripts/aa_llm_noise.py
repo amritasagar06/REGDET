@@ -3,11 +3,6 @@
   python scripts/aa_llm_noise.py --a reports/predictions/llm_dev.json --b reports/predictions/llm_dev_run2.json
 Reports run-to-run disagreement and the macro-F1 delta between the runs (the noise floor).
 """
-import sys
-from pathlib import Path as _P
-
-sys.path.insert(0, str(_P(__file__).resolve().parents[1]))
-
 import argparse
 import json
 from dataclasses import replace
@@ -29,7 +24,8 @@ def restrict_common(a: PredictionSet, b: PredictionSet):
         sel = [idx[i] for i in common]
         return replace(ps, dataset_fingerprint=fp, ids=common,
                        y_true=[ps.y_true[j] for j in sel],
-                       y_pred=[ps.y_pred[j] for j in sel], ok=[ps.ok[j] for j in sel])
+                       y_pred=[ps.y_pred[j] for j in sel], ok=[ps.ok[j] for j in sel],
+                       status=[ps.status[j] for j in sel])
 
     return cut(a, ia), cut(b, ib)
 
@@ -42,7 +38,8 @@ def valid_in_both(a: PredictionSet, b: PredictionSet):
     def cut(ps):
         return replace(ps, dataset_fingerprint=fp, ids=[ps.ids[i] for i in keep],
                        y_true=[ps.y_true[i] for i in keep],
-                       y_pred=[ps.y_pred[i] for i in keep], ok=[ps.ok[i] for i in keep])
+                       y_pred=[ps.y_pred[i] for i in keep], ok=[ps.ok[i] for i in keep],
+                       status=[ps.status[i] for i in keep])
 
     return cut(a), cut(b)
 

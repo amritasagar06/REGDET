@@ -7,11 +7,6 @@ sentence-embedding model. Only train.jsonl is used for fitting; test.jsonl is ne
   python scripts/real_regressions.py
   python scripts/real_regressions.py --with-embeddings     # needs: pip install sentence-transformers
 """
-import sys
-from pathlib import Path as _P
-
-sys.path.insert(0, str(_P(__file__).resolve().parents[1]))
-
 import argparse
 import json
 import random

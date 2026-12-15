@@ -238,27 +238,34 @@ def test_validation_row_builders_tolerate_missing_fields():
 
 # ------------------------------- plain-English explanations ------------------------------- #
 def _reg_inputs():
-    return [  # (delta, lo, hi, n, fail_b, fail_c)
-        (0.0, -0.01, 0.01, 385, 0.0, 0.0),            # PASS
-        (-0.02, -0.04, 0.01, 385, 0.0, 0.0),          # WARNING, CI spans 0
-        (-0.0257, -0.076, 0.0205, 385, 0.0, 0.044),   # WARNING (the real LLM-vs-TF-IDF case)
-        (-0.05, -0.08, -0.02, 385, 0.0, 0.0),         # FAILED
-        (-0.05, -0.08, 0.01, 385, 0.0, 0.0),          # WARNING: big drop but CI spans 0
-        (-0.05, -0.08, -0.02, 100, 0.0, 0.0),         # INCONCLUSIVE: too few examples
-        (-0.05, -0.08, -0.02, 385, 0.0, 0.06),        # INCONCLUSIVE: too many failures
-        (-0.01, -0.02, 0.0, 385, 0.0, 0.0),           # WARNING on the exact threshold
+    return [  # (delta, lo, hi, n, invalid_b, invalid_c, error_b, error_c)
+        (0.0, -0.01, 0.01, 385, 0.0, 0.0, 0.0, 0.0),          # PASS
+        (-0.02, -0.04, 0.01, 385, 0.0, 0.0, 0.0, 0.0),        # WARNING, CI spans 0
+        (-0.0257, -0.076, 0.0205, 385, 0.0, 0.044, 0.0, 0.0),  # WARNING (the real LLM-vs-TF-IDF case)
+        (-0.05, -0.08, -0.02, 385, 0.0, 0.0, 0.0, 0.0),       # FAILED
+        (-0.05, -0.08, 0.01, 385, 0.0, 0.0, 0.0, 0.0),        # WARNING: big drop but CI spans 0
+        (-0.05, -0.08, -0.02, 100, 0.0, 0.0, 0.0, 0.0),       # INCONCLUSIVE: too few examples
+        (-0.05, -0.08, -0.02, 385, 0.0, 0.0, 0.0, 0.06),      # INCONCLUSIVE: provider errors
+        (-0.39, -0.45, -0.33, 385, 0.0, 0.6, 0.0, 0.0),       # FAILED: invalid output
+        (0.0, -0.01, 0.01, 385, 0.0, 0.05, 0.0, 0.0),         # WARNING: invalid output only
+        (-0.01, -0.02, 0.0, 385, 0.0, 0.0, 0.0, 0.0),         # WARNING on the exact threshold
     ]
 
 
 def test_explain_decision_always_agrees_with_the_detector():
+    from types import SimpleNamespace
+
     from regdet.evaluation.regression import _decide
     cfg = RegressionConfig()
-    for delta, lo, hi, n, fb, fc in _reg_inputs():
-        status, _ = _decide(delta, lo, hi, n, fb, fc, cfg)
+    for delta, lo, hi, n, ib, ic, eb, ec in _reg_inputs():
+        base = SimpleNamespace(invalid_rate=ib, error_rate=eb, answered=round(n * (1 - eb)))
+        cand = SimpleNamespace(invalid_rate=ic, error_rate=ec, answered=round(n * (1 - ec)))
+        status, _ = _decide(delta, lo, hi, n, base, cand, cfg)
         reg = regression(status=status.value, n_examples=n, delta_macro_f1=delta, ci_low=lo, ci_high=hi,
-                         baseline_failure_rate=fb, candidate_failure_rate=fc, config=cfg.__dict__.copy())
+                         baseline_invalid_rate=ib, candidate_invalid_rate=ic, baseline_error_rate=eb,
+                         candidate_error_rate=ec, config=cfg.__dict__.copy())
         walk = explain_decision(reg)
-        assert walk["derived_status"] == status.value, (delta, lo, hi, n, fb, fc)
+        assert walk["derived_status"] == status.value, (delta, lo, hi, n, ib, ic, eb, ec)
         assert walk["matches_saved"] is True
 
 

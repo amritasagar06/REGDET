@@ -154,10 +154,10 @@ def render_verdict_table() -> None:
     st.markdown(f"""
 | Verdict | When it is given |
 |---|---|
-| **PASS** | Macro-F1 did not drop by {s['warn_delta']} or more. |
-| **WARNING** | It dropped by {s['warn_delta']} or more, but either the drop is under {s['fail_delta']} or the {s['confidence']:.0%} interval includes 0 (so it could be noise). |
-| **FAILED** | It dropped by {s['fail_delta']} or more **and** the whole {s['confidence']:.0%} interval is below 0 (a clear, real drop). |
-| **INCONCLUSIVE** | Fewer than {s['min_examples']} paired examples, or more than {s['max_failure_rate']:.0%} of answers unusable in either system. No verdict is claimed because the measurement cannot be trusted. |
+| **FAILED** | Invalid output rose by {s['fail_invalid_increase'] * 100:.0f} points or more, **or** macro-F1 dropped by {s['fail_delta']} or more with the whole {s['confidence']:.0%} interval below 0. |
+| **WARNING** | Macro-F1 dropped by {s['warn_delta']} or more (but not enough to fail), or invalid output rose by {s['warn_invalid_increase'] * 100:.0f} points or more. |
+| **PASS** | Neither of the above. |
+| **INCONCLUSIVE** | Fewer than {s['min_examples']} paired examples, or more than {s['max_failure_rate']:.0%} provider/unknown errors in either system. |
 """)
     st.caption(f"Thresholds come from {source}. The interval uses {s['n_bootstrap']} resamples.")
 
@@ -191,11 +191,11 @@ def render_overview() -> None:
         st.markdown(f"""
 **Why macro-F1 and not accuracy?** Accuracy lets common intents dominate and can hide a rare intent that is completely broken. Macro-F1 gives each of the 77 intents equal weight.
 
-**Why count invalid LLM outputs as wrong instead of dropping them?** Dropping them would make a flaky model look better. They are also tracked separately, so an outage is reported as INCONCLUSIVE rather than as a model regression.
+**Why count invalid LLM outputs as wrong instead of dropping them?** Dropping them would make a flaky model look better. Bad output and outages are tracked separately: a sharp rise in invalid output is FAILED, while an outage is INCONCLUSIVE.
 
 **Why a confidence interval?** One drop can be noise. The LLM is not perfectly repeatable (see the run-to-run noise on the Validation tab). The paired bootstrap resamples the examples {s['n_bootstrap']} times to show the plausible range of the true change. FAILED needs a drop of at least {s['fail_delta']} **and** an interval entirely below 0.
 
-**What does INCONCLUSIVE mean?** The measurement cannot be trusted: fewer than {s['min_examples']} paired examples, or more than {s['max_failure_rate']:.0%} unusable answers. The tool refuses to claim either a pass or a regression.
+**What does INCONCLUSIVE mean?** The measurement cannot be trusted: fewer than {s['min_examples']} paired examples, or more than {s['max_failure_rate']:.0%} provider errors. The tool refuses to claim either a pass or a regression.
 
 **Why a TF-IDF baseline?** It shows whether the LLM adds value over a cheap, fast model, so the project is a comparison rather than a demo.
 
@@ -558,7 +558,7 @@ def render_validation() -> None:
         c[2].metric("Valid in only one run", num(d.get("valid_in_one_run_only")),
                     help="Examples where one run gave a usable answer and the other did not.")
         table(aa_rows(d), config={"ΔF1": signed, "CI low": signed, "CI high": signed})
-        st.caption(f"`{d.get('run_a')}` vs `{d.get('run_b')}`. INCONCLUSIVE means too many unusable answers to "
+        st.caption(f"`{d.get('run_a')}` vs `{d.get('run_b')}`. INCONCLUSIVE means too many unanswered examples to "
                    "trust the metric; the second row removes those examples to isolate pure label noise.")
 
 

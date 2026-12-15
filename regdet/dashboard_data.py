@@ -374,32 +374,43 @@ def explain_decision(reg: dict) -> dict:
     cfg = {**asdict(RegressionConfig()), **(reg.get("config") or {})}
     n, delta = reg["n_examples"], reg["delta_macro_f1"]
     lo, hi = reg["ci_low"], reg["ci_high"]
-    fb, fc = reg["baseline_failure_rate"], reg["candidate_failure_rate"]
+    # Results saved before invalid and error rates were split only have the combined failure rate.
+    ib, ic = reg.get("baseline_invalid_rate", 0.0), reg.get("candidate_invalid_rate", 0.0)
+    eb = reg.get("baseline_error_rate", reg["baseline_failure_rate"])
+    ec = reg.get("candidate_error_rate", reg["candidate_failure_rate"])
     conf = reg.get("confidence") or cfg["confidence"]
+    rise = ic - ib
+    answered = round(n * (1 - ec))
 
+    # (question, answer is yes, verdict, which answer decides, detail)
     rules = [
-        ("Enough paired examples?", n >= cfg["min_examples"], "Yes", "No", "INCONCLUSIVE",
+        ("Enough paired examples?", n >= cfg["min_examples"], "INCONCLUSIVE", False,
          f"{n} examples; at least {cfg['min_examples']} are needed for a trustworthy comparison."),
-        ("Few enough unusable answers?", max(fb, fc) <= cfg["max_failure_rate"], "Yes", "No", "INCONCLUSIVE",
-         (f"No-valid-answer rate: baseline {fb:.1%}, candidate {fc:.1%}; the limit is "
-          f"{cfg['max_failure_rate']:.1%}. Above it the metrics are not a reliable quality signal.")),
-        ("Big drop that is clearly not noise?", delta <= -cfg["fail_delta"] and hi < 0, "Yes", "No", "FAILED",
-         (f"Macro-F1 change {delta:+.4f}. FAILED needs a drop of at least {cfg['fail_delta']} AND the whole "
-          f"{conf:.0%} interval [{lo:+.4f}, {hi:+.4f}] below 0 (upper end {hi:+.4f}).")),
-        ("Any drop worth a warning?", delta <= -cfg["warn_delta"], "Yes", "No", "WARNING",
+        ("Did invalid output rise sharply?",
+         answered >= cfg["min_examples"] and rise >= cfg["fail_invalid_increase"] - 1e-9, "FAILED", True,
+         f"Invalid output (of answered): {ib:.1%} -> {ic:.1%} over {answered} answered examples. FAILED needs "
+         f"a rise of {cfg['fail_invalid_increase'] * 100:.0f} points with at least {cfg['min_examples']} answered."),
+        ("Few enough provider errors?", max(eb, ec) <= cfg["max_failure_rate"], "INCONCLUSIVE", False,
+         f"Provider/unknown errors: baseline {eb:.1%}, candidate {ec:.1%}; the limit is "
+         f"{cfg['max_failure_rate']:.1%}."),
+        ("Big drop that is clearly not noise?", delta <= -cfg["fail_delta"] and hi < 0, "FAILED", True,
+         f"Macro-F1 change {delta:+.4f}. FAILED needs a drop of at least {cfg['fail_delta']} AND the whole "
+         f"{conf:.0%} interval [{lo:+.4f}, {hi:+.4f}] below 0 (upper end {hi:+.4f})."),
+        ("Any drop worth a warning?", delta <= -cfg["warn_delta"], "WARNING", True,
          f"Macro-F1 change {delta:+.4f} against a warning threshold of -{cfg['warn_delta']}."
          + ("" if hi < 0 else " The interval includes 0, so the drop may be noise.")),
+        ("Did invalid output rise a little?", rise >= cfg["warn_invalid_increase"] - 1e-9, "WARNING", True,
+         f"Invalid output changed by {rise * 100:+.1f} points; warning at "
+         f"+{cfg['warn_invalid_increase'] * 100:.0f}."),
     ]
     steps, verdict = [], None
-    for question, ok, yes, no, stops_with, detail in rules:
+    for question, yes, stops_with, decides_on, detail in rules:
         if verdict is not None:
-            steps.append({"Check": question, "Answer": "not reached", "Detail": "A previous check already "
-                          "decided the verdict."})
+            steps.append({"Check": question, "Answer": "not reached",
+                          "Detail": "A previous check already decided the verdict."})
             continue
-        # for the first two rules a failed check stops the walk; for the last two a hit stops it
-        hit = (not ok) if stops_with == "INCONCLUSIVE" else ok
-        steps.append({"Check": question, "Answer": (yes if ok else no), "Detail": detail})
-        if hit:
+        steps.append({"Check": question, "Answer": "Yes" if yes else "No", "Detail": detail})
+        if yes == decides_on:
             verdict = stops_with
     derived = verdict or "PASS"
     return {"steps": steps, "derived_status": derived, "matches_saved": derived == reg["status"],

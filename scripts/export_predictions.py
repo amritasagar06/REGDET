@@ -14,20 +14,16 @@ Resuming under a different model / prompt / json mode / max_tokens is refused (u
   --max-cost-usd X    stop once this invocation's estimated cost reaches X (needs config/pricing.json)
 """
 import sys
-from pathlib import Path as _P
-
-sys.path.insert(0, str(_P(__file__).resolve().parents[1]))
-
 import argparse
 import hashlib
 import json
-import random
 import re
 from collections import defaultdict
 from pathlib import Path
 
 from regdet.evaluation.regression import INVALID, PredictionSet
 from regdet.ops import CostBudget, config_mismatch, load_pricing, summarize_records
+from regdet.subset import stratified_subset
 
 DEV = Path("data/banking77/dev.jsonl")
 LABELS = Path("data/banking77/labels.json")
@@ -56,18 +52,6 @@ def dev_fingerprint() -> str:
         if fp:
             return fp
     return hashlib.sha256(DEV.read_bytes()).hexdigest()
-
-
-def stratified_subset(dev: list[dict], n_per_class: int, seed: int) -> list[str]:
-    by_label = defaultdict(list)
-    for ex in dev:
-        by_label[ex["label_name"]].append(ex["id"])
-    rng = random.Random(seed)
-    chosen = set()
-    for name in sorted(by_label):
-        ids = by_label[name]
-        chosen.update(rng.sample(ids, min(n_per_class, len(ids))))
-    return [ex["id"] for ex in dev if ex["id"] in chosen]      # keep dev order
 
 
 def get_subset(dev, n_per_class, seed, fp) -> list[str]:
@@ -208,7 +192,9 @@ def main() -> int:
     def build(run_id, rows, label_key):
         ok = [r["status"] == "ok" and r[label_key] in valid for r in rows]
         yp = [r[label_key] if o else INVALID for r, o in zip(rows, ok)]
-        return PredictionSet(run_id, set_fp, labels, final_ids, y_true, yp, ok)
+        status = ["ok" if o else ("invalid_output" if r["status"] == "ok" else r["status"])
+                  for r, o in zip(rows, ok)]
+        return PredictionSet(run_id, set_fp, labels, final_ids, y_true, yp, ok, status)
 
     tf_rows = [tfidf[i] for i in final_ids]
     llm_rows = [recs[i] for i in final_ids]

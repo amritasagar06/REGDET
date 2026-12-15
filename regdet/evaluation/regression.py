@@ -2,13 +2,16 @@
 
 Compares a baseline system and a candidate system on the *same* evaluation
 examples. Invalid outputs / API failures are never dropped: they count as wrong
-predictions in the metrics AND are tracked separately so a provider outage can
-be reported as INCONCLUSIVE instead of a model regression.
+predictions in the metrics AND are tracked separately:
+
+- invalid_output: the model answered, unusably. A sharp rise is a regression (FAILED).
+- api_error / unknown / empty_input: there is no answer to judge. Too many of these
+  make the run INCONCLUSIVE.
 """
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
@@ -16,6 +19,9 @@ import numpy as np
 from scipy.stats import binomtest
 
 INVALID = "__INVALID__"
+OK, INVALID_OUTPUT, API_ERROR, EMPTY_INPUT, UNKNOWN = (
+    "ok", "invalid_output", "api_error", "empty_input", "unknown")
+_EPS = 1e-9  # so that a rise of exactly 10 points counts as 10 points
 
 
 class Status(str, Enum):
@@ -37,7 +43,10 @@ class RegressionConfig:
     n_bootstrap: int = 2000
     seed: int = 42
     min_examples: int = 200         # below this -> INCONCLUSIVE
-    max_failure_rate: float = 0.05  # invalid/failed share above this -> INCONCLUSIVE
+    max_failure_rate: float = 0.05  # provider/unknown error share above this -> INCONCLUSIVE
+    # Invalid-output margins: chosen (above the 1.6-point run-to-run variation seen), not calibrated.
+    warn_invalid_increase: float = 0.03
+    fail_invalid_increase: float = 0.10
     per_class_drop: float = 0.15    # per-intent F1 drop worth flagging
     per_class_min_support: int = 5
 
@@ -51,16 +60,42 @@ class PredictionSet:
     ids: list[str]
     y_true: list[str]
     y_pred: list[str]               # INVALID when no valid label was produced
-    ok: list[bool]                  # False = invalid output or provider failure
+    ok: list[bool]                  # False = no valid answer (authoritative)
+    status: list[str] | None = None  # why: see the constants above
 
     def __post_init__(self):
         n = len(self.ids)
         if not (len(self.y_true) == len(self.y_pred) == len(self.ok) == n):
             raise ValueError("ids, y_true, y_pred and ok must have equal length")
+        if self.status is None:
+            self.status = [OK if o else UNKNOWN for o in self.ok]
+        elif len(self.status) != n:
+            raise ValueError("status must have the same length as ids")
+
+    @property
+    def statuses(self) -> list[str]:
+        """Status per example, kept consistent with `ok`."""
+        return [OK if o else (UNKNOWN if s == OK else s) for o, s in zip(self.ok, self.status)]
 
     @property
     def failure_rate(self) -> float:
         return 1.0 - (sum(self.ok) / len(self.ok)) if self.ok else 1.0
+
+    @property
+    def answered(self) -> int:
+        """Examples where the model responded, usably or not."""
+        return sum(s in (OK, INVALID_OUTPUT) for s in self.statuses)
+
+    @property
+    def invalid_rate(self) -> float:
+        """Invalid outputs as a share of ANSWERED examples."""
+        n = self.answered
+        return self.statuses.count(INVALID_OUTPUT) / n if n else 0.0
+
+    @property
+    def error_rate(self) -> float:
+        """Examples with no model answer, as a share of all examples."""
+        return 1.0 - self.answered / len(self.ids) if self.ids else 1.0
 
     def to_dict(self) -> dict:
         return {
@@ -69,22 +104,31 @@ class PredictionSet:
             "labels": self.labels,
             "records": [
                 {"id": i, "y_true": t, "y_pred": None if not o else p,
-                 "status": "ok" if o else "failed"}
-                for i, t, p, o in zip(self.ids, self.y_true, self.y_pred, self.ok)
+                 "status": s}
+                for i, t, p, o, s in zip(self.ids, self.y_true, self.y_pred, self.ok, self.statuses)
             ],
         }
 
     @classmethod
     def from_dict(cls, d: dict) -> "PredictionSet":
         labelset = set(d["labels"])
-        ids, yt, yp, ok = [], [], [], []
+        ids, yt, yp, ok, status = [], [], [], [], []
         for r in d["records"]:
-            valid = r.get("status", "ok") == "ok" and r.get("y_pred") in labelset
+            raw = r.get("status", OK)
+            valid = raw == OK and r.get("y_pred") in labelset
+            if valid:
+                status.append(OK)
+            elif raw == OK:                     # said ok, but the label is not in the taxonomy
+                status.append(INVALID_OUTPUT)
+            elif raw in (INVALID_OUTPUT, API_ERROR, EMPTY_INPUT):
+                status.append(raw)
+            else:                               # legacy "failed": cause unknown
+                status.append(UNKNOWN)
             ids.append(str(r["id"]))
             yt.append(r["y_true"])
             yp.append(r["y_pred"] if valid else INVALID)
             ok.append(valid)
-        return cls(d["run_id"], d["dataset_fingerprint"], list(d["labels"]), ids, yt, yp, ok)
+        return cls(d["run_id"], d["dataset_fingerprint"], list(d["labels"]), ids, yt, yp, ok, status)
 
     def save(self, path: str | Path) -> None:
         p = Path(path)
@@ -118,6 +162,10 @@ class RegressionResult:
     candidate_failure_rate: float
     per_class_regressions: list[dict] = field(default_factory=list)
     config: dict = field(default_factory=dict)
+    baseline_invalid_rate: float = 0.0
+    candidate_invalid_rate: float = 0.0
+    baseline_error_rate: float = 0.0
+    candidate_error_rate: float = 0.0
 
     def to_dict(self) -> dict:
         d = dict(self.__dict__)
@@ -140,6 +188,9 @@ class RegressionResult:
             f"(McNemar p={self.mcnemar_p:.4g})",
             f"Failure rate: baseline {self.baseline_failure_rate:.1%}, "
             f"candidate {self.candidate_failure_rate:.1%}",
+            f"Invalid output (of answered): {self.baseline_invalid_rate:.1%} -> "
+            f"{self.candidate_invalid_rate:.1%}; provider/unknown errors: "
+            f"{self.baseline_error_rate:.1%} -> {self.candidate_error_rate:.1%}",
         ]
         if self.per_class_regressions:
             lines.append("Intents with notable F1 drop:")
@@ -226,7 +277,7 @@ def compare(base: PredictionSet, cand: PredictionSet,
     ]
     per_class.sort(key=lambda r: r["delta"])
 
-    status, reason = _decide(delta, lo, hi, n, base.failure_rate, cand.failure_rate, config)
+    status, reason = _decide(delta, lo, hi, n, base, cand, config)
     return RegressionResult(
         status=status, reason=reason, baseline_run=base.run_id, candidate_run=cand.run_id,
         dataset_fingerprint=base.dataset_fingerprint, n_examples=n,
@@ -236,16 +287,23 @@ def compare(base: PredictionSet, cand: PredictionSet,
         mcnemar_p=p_mc, baseline_failure_rate=base.failure_rate,
         candidate_failure_rate=cand.failure_rate, per_class_regressions=per_class,
         config=config.__dict__.copy(),
+        baseline_invalid_rate=base.invalid_rate, candidate_invalid_rate=cand.invalid_rate,
+        baseline_error_rate=base.error_rate, candidate_error_rate=cand.error_rate,
     )
 
 
-def _decide(delta, lo, hi, n, fail_b, fail_c, cfg: RegressionConfig):
+def _decide(delta, lo, hi, n, base: PredictionSet, cand: PredictionSet, cfg: RegressionConfig):
+    """Rules are checked in order; the first that applies decides."""
     if n < cfg.min_examples:
         return Status.INCONCLUSIVE, f"only {n} paired examples (minimum {cfg.min_examples})"
-    if max(fail_b, fail_c) > cfg.max_failure_rate:
+    rise = cand.invalid_rate - base.invalid_rate
+    shift = f"invalid-output rate rose from {base.invalid_rate:.1%} to {cand.invalid_rate:.1%}"
+    if cand.answered >= cfg.min_examples and rise >= cfg.fail_invalid_increase - _EPS:
+        return Status.FAILED, f"{shift} (limit: +{cfg.fail_invalid_increase * 100:.0f} points)"
+    if max(base.error_rate, cand.error_rate) > cfg.max_failure_rate:
         return Status.INCONCLUSIVE, (
-            f"failure/invalid rate too high (baseline {fail_b:.1%}, candidate {fail_c:.1%}, "
-            f"limit {cfg.max_failure_rate:.1%}); metrics are not a reliable quality signal")
+            f"provider/unknown error rate too high (baseline {base.error_rate:.1%}, candidate "
+            f"{cand.error_rate:.1%}, limit {cfg.max_failure_rate:.1%}); this is not a model quality signal")
     if delta <= -cfg.fail_delta and hi < 0:
         return Status.FAILED, (
             f"macro-F1 dropped {-delta:.4f} (>= {cfg.fail_delta}) and the "
@@ -253,4 +311,6 @@ def _decide(delta, lo, hi, n, fail_b, fail_c, cfg: RegressionConfig):
     if delta <= -cfg.warn_delta:
         extra = "" if hi < 0 else "; CI includes 0, so the drop may be noise"
         return Status.WARNING, f"macro-F1 dropped {-delta:.4f} (>= {cfg.warn_delta}){extra}"
+    if rise >= cfg.warn_invalid_increase - _EPS:
+        return Status.WARNING, shift
     return Status.PASS, f"macro-F1 delta {delta:+.4f} is within tolerance (warn at -{cfg.warn_delta})"

@@ -1,16 +1,9 @@
-"""Loading prompts and the BANKING77 dataset from disk."""
+"""Loading the BANKING77 dataset from disk."""
 import hashlib
 import json
 from pathlib import Path
 
-import yaml
-
-from .models import Example, PromptConfig
-
-
-def load_prompt(path: str) -> PromptConfig:
-    with open(path, encoding="utf-8") as f:
-        return PromptConfig(**yaml.safe_load(f))
+from .models import Example
 
 
 def load_labels(dataset_path: str) -> list[str]:
