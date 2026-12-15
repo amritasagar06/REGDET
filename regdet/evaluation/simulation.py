@@ -25,7 +25,7 @@ def _wrong_idx(ps):
 
 
 def _copy(ps, run_id):
-    return replace(ps, run_id=run_id, y_pred=list(ps.y_pred), ok=list(ps.ok))
+    return replace(ps, run_id=run_id, y_pred=list(ps.y_pred), ok=list(ps.ok), status=list(ps.status))
 
 
 def degrade_random(ps: PredictionSet, fraction: float, seed: int) -> PredictionSet:

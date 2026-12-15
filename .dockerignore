@@ -10,3 +10,4 @@ artifacts
 .ruff_cache
 **/__pycache__
 data/history.db
+*.egg-info

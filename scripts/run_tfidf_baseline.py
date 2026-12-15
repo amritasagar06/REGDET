@@ -3,11 +3,8 @@ an eval report in the same format as the LLM runs. Never reads test.jsonl."""
 import argparse
 import hashlib
 import json
-import sys
 from datetime import UTC, datetime
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from regdet.evaluation.eval_report import build_report, save_report
 from regdet.io import dataset_hash as compute_dataset_hash

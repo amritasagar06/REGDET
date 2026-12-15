@@ -73,7 +73,7 @@ def test_invalid_outputs_count_as_wrong_not_dropped(base):
 def test_high_failure_rate_is_inconclusive_not_failed(base):
     cand = replace(base, run_id="c", y_pred=[INVALID] * 3080, ok=[False] * 3080)
     r = compare(base, cand, CFG)
-    assert r.status == Status.INCONCLUSIVE and "failure" in r.reason
+    assert r.status == Status.INCONCLUSIVE and "error rate" in r.reason
 
 
 def test_too_few_examples_is_inconclusive():

@@ -88,6 +88,22 @@ def load_prompt_template(path: Path = DEFAULT_PROMPT_PATH) -> str:
     return Path(path).read_text(encoding="utf-8")
 
 
+def client_from_env() -> openai.OpenAI:
+    """The real provider client, configured from the environment."""
+    key = os.environ.get("OPENAI_API_KEY") or os.environ.get("GROQ_API_KEY")
+    if not key:
+        raise RuntimeError("Set OPENAI_API_KEY (or GROQ_API_KEY) in the environment or .env")
+    return openai.OpenAI(
+        api_key=key,
+        base_url=(
+            os.environ.get("REGDET_BASE_URL")
+            or os.environ.get("OPENAI_BASE_URL")
+            or DEFAULT_BASE_URL
+        ),
+        max_retries=0,  # we own retry logic so attempts are counted and bounded
+    )
+
+
 class LLMClassifier:
     def __init__(
         self,
@@ -125,18 +141,7 @@ class LLMClassifier:
 
     @classmethod
     def from_env(cls, labels: Sequence[str], **kwargs) -> LLMClassifier:
-        key = os.environ.get("OPENAI_API_KEY") or os.environ.get("GROQ_API_KEY")
-        if not key:
-            raise RuntimeError("Set OPENAI_API_KEY (or GROQ_API_KEY) in the environment or .env")
-        client = openai.OpenAI(
-            api_key=key,
-            base_url=(
-                os.environ.get("REGDET_BASE_URL")
-                or os.environ.get("OPENAI_BASE_URL")
-                or DEFAULT_BASE_URL
-            ),
-            max_retries=0,  # we own retry logic so attempts are counted and bounded
-        )
+        client = client_from_env()
         kwargs.setdefault("model", os.environ.get("REGDET_MODEL", DEFAULT_MODEL))
         return cls(labels, client, **kwargs)
 

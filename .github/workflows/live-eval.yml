@@ -1,0 +1,32 @@
+name: live-eval
+
+# Manual only. Calls the real model for requests with no recording. Pull requests never get the key.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pip install --no-deps -e .
+      - name: Record missing responses
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python -m regdet.gate record
+      - name: Upload recordings (review and commit them yourself)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recordings
+          path: gate/recordings.jsonl
+          if-no-files-found: ignore

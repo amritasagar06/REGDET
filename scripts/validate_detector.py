@@ -3,9 +3,6 @@
   python scripts/validate_detector.py --base reports/predictions/llm_dev.json
   python scripts/validate_detector.py --synthetic        # dry run only, not a real result
 """
-import sys
-from pathlib import Path as _P
-sys.path.insert(0, str(_P(__file__).resolve().parents[1]))
 import argparse
 import json
 from pathlib import Path

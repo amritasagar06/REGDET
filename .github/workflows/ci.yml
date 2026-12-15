@@ -22,6 +22,7 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: pip install -r requirements-dev.txt
+      - run: pip install --no-deps -e .
       - run: ruff check .
       - run: python scripts/scan_secrets.py
       - run: python -m pytest -q -m "not network"
@@ -31,12 +32,30 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the approved baseline is read from the target branch
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
       - run: pip install -r requirements.txt
-      - run: python scripts/ci_eval.py
+      - run: pip install --no-deps -e .
+      - name: Detector self-check
+        run: python scripts/ci_eval.py
+      - name: Choose the approved baseline
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          cp gate/baseline.json "$RUNNER_TEMP/baseline.json" 2>/dev/null || true
+          if [ -n "$BASE_REF" ]; then
+            if git cat-file -e "origin/$BASE_REF:gate/baseline.json" 2>/dev/null; then
+              git show "origin/$BASE_REF:gate/baseline.json" > "$RUNNER_TEMP/baseline.json"
+            else
+              echo "::warning::$BASE_REF has no baseline yet; using this branch's (first setup only)."
+            fi
+          fi
+      - name: Regression gate (replay, no key)
+        run: python -m regdet.gate check --baseline "$RUNNER_TEMP/baseline.json"
 
   docker:
     runs-on: ubuntu-latest

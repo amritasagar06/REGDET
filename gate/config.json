@@ -1,0 +1,12 @@
+{
+  "model": "openai/gpt-oss-20b",
+  "prompt": "prompts/banking77_classifier.txt",
+  "data": "data/banking77/dev.jsonl",
+  "labels": "data/banking77/labels.json",
+  "recordings": "gate/recordings.jsonl",
+  "baseline": "gate/baseline.json",
+  "max_tokens": 512,
+  "json_mode": true,
+  "n_per_class": 5,
+  "seed": 42
+}

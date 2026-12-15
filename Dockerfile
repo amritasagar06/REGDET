@@ -5,11 +5,14 @@ ENV PYTHONUNBUFFERED=1
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
+COPY pyproject.toml LICENSE README.md ./
 COPY regdet ./regdet
+RUN pip install --no-cache-dir --no-deps -e .
 COPY scripts ./scripts
 COPY dashboard ./dashboard
 COPY prompts ./prompts
 COPY config ./config
+COPY gate ./gate
 COPY data/banking77 ./data/banking77
 
 # Run as a non-root user; only the reports folder needs to be writable.

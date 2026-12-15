@@ -62,6 +62,7 @@ cd REGDET
 python -m venv .venv
 source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements-dev.txt
+pip install --no-deps -e .
 python -m pytest -q -m "not network"
 ruff check .
 
@@ -126,10 +127,16 @@ Baseline and candidate must share the dataset fingerprint, label order and examp
 is an error. Invalid outputs and API failures count as wrong and are never dropped. The confidence
 interval is a paired bootstrap over examples (2,000 resamples, seed 42).
 
-- `FAILED`: macro-F1 drop of at least 0.03 and the CI upper bound below 0.
-- `WARNING`: drop of at least 0.01.
-- `PASS`: otherwise, including improvements.
-- `INCONCLUSIVE`: fewer than 200 examples, or more than 5% invalid or failed outputs.
+Rules are checked in this order:
+
+1. `INCONCLUSIVE`: fewer than 200 paired examples.
+2. `FAILED`: invalid-output rate (of answered examples) up 10 points or more, with 200+ answered.
+3. `INCONCLUSIVE`: provider or unknown errors above 5%.
+4. `FAILED`: macro-F1 drop of at least 0.03 and the CI upper bound below 0.
+5. `WARNING`: macro-F1 drop of at least 0.01, or invalid-output rate up 3 points or more.
+6. `PASS`: otherwise, including improvements.
+
+The 3 and 10 point margins are chosen, not calibrated.
 
 ## Results
 
@@ -188,7 +195,7 @@ The paired predictions are in `reports/predictions/`, so this comparison reprodu
 Two runs of the identical configuration on the same 385-example dev subset: 375/385
 predictions identical (97.4%); 358/362 (98.9%) among examples valid in both runs.
 Macro-F1 on those differed by -0.002 (95% CI [-0.012, +0.006]). The unusable-JSON rate
-varied between runs (4.4% vs 6.0%), so a run can cross the 5% INCONCLUSIVE limit by chance.
+varied between runs (4.4% vs 6.0%), which is why the invalid-output margins are wider than that.
 
 ## Reproducing the experiments
 
@@ -224,3 +231,7 @@ conflicts with the versions `datasets` needs:
 - Final evaluation on the held-out test split.
 - Slack alerts for regression verdicts.
 - Live LLM evaluation in CI with a same-provider baseline.
+
+## Licence
+
+Code: MIT (see `LICENSE`). BANKING77: CC-BY-4.0 by PolyAI.

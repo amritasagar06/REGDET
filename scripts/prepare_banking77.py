@@ -34,9 +34,17 @@ DATASET_ID = "PolyAI/banking77"
 DATASET_URL = "https://huggingface.co/datasets/PolyAI/banking77"
 LICENCE = "CC-BY-4.0"
 EXPECTED_LABELS = 77
+# Commit SHA of the dataset on Hugging Face; absent means "latest".
+REVISION_FILE = Path(__file__).with_name("dataset_revision.txt")
 DEFAULT_OUT = Path("data/banking77")
 DEFAULT_SEED = 42
 DEFAULT_DEV_SIZE = 0.2
+
+
+def dataset_revision() -> str | None:
+    if not REVISION_FILE.exists():
+        return None
+    return REVISION_FILE.read_text(encoding="utf-8").strip() or None
 
 
 def sha256_file(path: Path) -> str:
@@ -97,7 +105,7 @@ def prepare(out_dir: Path = DEFAULT_OUT, seed: int = DEFAULT_SEED,
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    ds = load_dataset(DATASET_ID)
+    ds = load_dataset(DATASET_ID, revision=dataset_revision())
     names = list(ds["train"].features["label"].names)
     if len(names) != EXPECTED_LABELS:
         sys.exit(f"Expected {EXPECTED_LABELS} labels, found {len(names)}")
@@ -169,6 +177,7 @@ def write_data_card(out_dir, ds, splits, counts, hashes, dups, seed, dev_size):
         "",
         f"- **Dataset:** {DATASET_ID}",
         f"- **Source:** {DATASET_URL}",
+        f"- **Revision:** {dataset_revision() or 'not pinned'}",
         f"- **Licence:** {LICENCE} (attribution required: PolyAI, BANKING77)",
         f"- **Retrieval date:** {date.today().isoformat()}",
         f"- **Intents:** {EXPECTED_LABELS} (loaded dynamically from dataset metadata; see labels.json)",

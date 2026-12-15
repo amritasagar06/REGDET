@@ -15,12 +15,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
-
-from export_predictions import stratified_subset
-
 from regdet.evaluation.regression import INVALID, PredictionSet, Status, compare
+from regdet.subset import stratified_subset
 from regdet.systems.llm_classifier import LLMClassifier, load_prompt_template
 
 DATA = ROOT / "data" / "banking77"
@@ -59,6 +55,7 @@ def predict(run_id: str, examples: list[dict], labels: list[str], error_rate: fl
         y_true=[ex["label_name"] for ex in examples],
         y_pred=[p.label or INVALID for p in preds],
         ok=[p.label is not None for p in preds],
+        status=[p.status.value for p in preds],
     )
 
 

@@ -9,3 +9,5 @@ artifacts/*/model.joblib
 .vscode/
 .venv-embeddings/
 .ruff_cache/
+*.egg-info/
+build/
