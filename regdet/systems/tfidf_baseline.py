@@ -18,6 +18,8 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 
+from ..models import CaseResult
+
 BASELINE_VERSION = "tfidf-logreg-v1"
 
 
@@ -158,7 +160,6 @@ class TfidfBaseline:
         obj.meta = meta
         return obj
 
-from ..models import CaseResult
 
 
 def to_case_results(records: list[dict]) -> list[CaseResult]:

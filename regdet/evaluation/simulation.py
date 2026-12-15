@@ -6,7 +6,7 @@ from typing import Callable
 
 import numpy as np
 
-from .regression import INVALID, PredictionSet, RegressionConfig, Status, compare
+from .regression import PredictionSet, RegressionConfig, Status, compare
 
 
 def _wrong_label(rng, labels, true):
@@ -25,7 +25,7 @@ def _wrong_idx(ps):
 
 
 def _copy(ps, run_id):
-    return replace(ps, run_id=run_id, y_pred=list(ps.y_pred), ok=list(ps.ok))
+    return replace(ps, run_id=run_id, y_pred=list(ps.y_pred), ok=list(ps.ok), status=list(ps.status))
 
 
 def degrade_random(ps: PredictionSet, fraction: float, seed: int) -> PredictionSet:

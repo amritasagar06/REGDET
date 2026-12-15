@@ -10,6 +10,8 @@
     "seed": 42,
     "min_examples": 200,
     "max_failure_rate": 0.05,
+    "warn_invalid_increase": 0.03,
+    "fail_invalid_increase": 0.1,
     "per_class_drop": 0.15,
     "per_class_min_support": 5
   },

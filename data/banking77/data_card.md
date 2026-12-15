@@ -2,8 +2,9 @@
 
 - **Dataset:** PolyAI/banking77
 - **Source:** https://huggingface.co/datasets/PolyAI/banking77
+- **Revision:** 1846984189f2bc0ac51c6fc3a600fa9e1714e0c6
 - **Licence:** CC-BY-4.0 (attribution required: PolyAI, BANKING77)
-- **Retrieval date:** 2026-12-04
+- **Retrieval date:** 2026-12-15
 - **Intents:** 77 (loaded dynamically from dataset metadata; see labels.json)
 - **Original split sizes:** train=10003, test=3080
 - **Split seed:** 42 (stratified by label)

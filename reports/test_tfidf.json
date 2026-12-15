@@ -1,0 +1,29 @@
+{
+  "system": "tfidf-logreg-v1",
+  "split": "test",
+  "config": {
+    "ngram_range": [
+      1,
+      2
+    ],
+    "sublinear_tf": true,
+    "min_df": 1,
+    "C": 10.0,
+    "max_iter": 1000,
+    "seed": 42
+  },
+  "all_rows": {
+    "n": 3080,
+    "correct": 2729,
+    "accuracy": 0.8860389610389611,
+    "macro_f1": 0.8863601334297986,
+    "weighted_f1": 0.8863601334297985
+  },
+  "without_train_duplicates": {
+    "n": 3075,
+    "correct": 2724,
+    "accuracy": 0.8858536585365854,
+    "macro_f1": 0.8861271546348376,
+    "weighted_f1": 0.8861621198015953
+  }
+}

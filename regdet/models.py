@@ -1,7 +1,7 @@
 """Typed data structures. Pydantic validates data so bad input fails loudly."""
 from __future__ import annotations
 
-from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, ValidationInfo, field_validator
 
 from .taxonomy import Taxonomy
 
@@ -21,28 +21,10 @@ def validate_input_text(text: object) -> str:
     return text
 
 
-class FewShot(BaseModel):
-    """One worked example shown to the LLM inside the prompt."""
-    email: str            # the example text (field name kept so existing prompt YAML files still load)
-    category: Category
-    summary: str = ""
-
-
-class PromptConfig(BaseModel):
-    """A versioned prompt. This is the 'code' that CI tests."""
-    version: str
-    timestamp: str
-    model: str = "gpt-4o-mini"
-    temperature: float = 0.0
-    system_prompt: str
-    few_shot: list[FewShot] = Field(default_factory=list)
-    mock_noise: float = 0.0  # ONLY used by the fake (mock) LLM to simulate a bad prompt
-
-
 class ClassifierOutput(BaseModel):
     """The contract: what the LLM feature must return."""
     category: Category
-    summary: str = ""     # BANKING77 has no reference summaries; kept optional for old prompts
+    summary: str = ""     # BANKING77 has no reference summaries; kept optional
 
     @field_validator("category")
     @classmethod

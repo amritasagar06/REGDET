@@ -3,9 +3,6 @@
   python scripts/validate_detector.py --base reports/predictions/llm_dev.json
   python scripts/validate_detector.py --synthetic        # dry run only, not a real result
 """
-import sys
-from pathlib import Path as _P
-sys.path.insert(0, str(_P(__file__).resolve().parents[1]))
 import argparse
 import json
 from pathlib import Path
@@ -33,7 +30,7 @@ def main():
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     Path(a.out).write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
-    print(f"| Scenario | PASS | WARNING | FAILED | INCONCLUSIVE | mean dF1 |\n|---|---|---|---|---|---|")
+    print("| Scenario | PASS | WARNING | FAILED | INCONCLUSIVE | mean dF1 |\n|---|---|---|---|---|---|")
     for name, r in res.items():
         c = r["status_counts"]
         print(f"| {name} | {c['PASS']} | {c['WARNING']} | {c['FAILED']} | {c['INCONCLUSIVE']} "
