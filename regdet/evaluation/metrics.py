@@ -18,14 +18,24 @@ from ..taxonomy import Taxonomy
 
 # Substrings (lowercase) of CaseResult.error that mean "the model answered, but unusably".
 # Everything else with no prediction is treated as a provider error.
-# Heuristic: Day 5 should record a structured error type instead of parsing strings.
+# Fallback only: records now carry a status (see failure_kind).
 _INVALID_OUTPUT_MARKERS = (
     "unknown category", "no category", "not a json object", "must be a string", "json",
 )
 
 
-def failure_kind(error: str | None) -> str:
-    """Classify a failed prediction: 'invalid_output', 'provider_error' or 'unknown_failure'."""
+# Recorded statuses (regdet.records) -> failure kind. A blank input produced no usable answer
+# but is not the provider's fault, so it is counted with invalid output.
+_KIND_BY_STATUS = {"invalid_output": "invalid_output", "empty_input": "invalid_output",
+                   "api_error": "provider_error", "unknown": "unknown_failure"}
+
+
+def failure_kind(error: str | None, status: str | None = None) -> str:
+    """Classify a failed prediction: 'invalid_output', 'provider_error' or 'unknown_failure'.
+
+    A recorded status decides. Only records without one fall back to reading the error text."""
+    if status in _KIND_BY_STATUS:
+        return _KIND_BY_STATUS[status]
     if not error:
         return "unknown_failure"
     low = error.lower()
@@ -61,7 +71,7 @@ def compute_metrics(results: Sequence[CaseResult], taxonomy: Taxonomy) -> dict:
         pred = r.predicted_category
         if pred is None:
             unanswered[t] += 1
-            counts[failure_kind(r.error)] += 1
+            counts[failure_kind(r.error, r.status)] += 1
         elif pred not in index:               # answered, but not a valid taxonomy label
             unanswered[t] += 1
             counts["invalid_output"] += 1

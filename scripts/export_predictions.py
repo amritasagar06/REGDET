@@ -17,6 +17,7 @@ import sys
 import argparse
 import hashlib
 import json
+import logging
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -81,6 +82,7 @@ def main() -> int:
     ap.add_argument("--tag", default="", help="suffix for a separate run, e.g. run2 or nojson")
     ap.add_argument("--no-json-mode", action="store_true", help="disable provider JSON mode")
     a = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
     try:
         from dotenv import load_dotenv
@@ -204,7 +206,7 @@ def main() -> int:
     tf_set.save(OUT / "tfidf_dev.json")
     llm_set.save(OUT / f"llm_dev{sfx}.json")
 
-    statuses = defaultdict(int)
+    statuses: defaultdict[str, int] = defaultdict(int)
     for r in llm_rows:
         statuses[r["status"]] += 1
     json_modes = sorted({str(r.get("json_mode", True)) for r in llm_rows})

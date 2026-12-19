@@ -14,6 +14,7 @@ import json
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from scipy.stats import binomtest
@@ -75,7 +76,8 @@ class PredictionSet:
     @property
     def statuses(self) -> list[str]:
         """Status per example, kept consistent with `ok`."""
-        return [OK if o else (UNKNOWN if s == OK else s) for o, s in zip(self.ok, self.status)]
+        status = self.status if self.status is not None else [UNKNOWN] * len(self.ok)
+        return [OK if o else (UNKNOWN if s == OK else s) for o, s in zip(self.ok, status)]
 
     @property
     def failure_rate(self) -> float:
@@ -268,7 +270,7 @@ def compare(base: PredictionSet, cand: PredictionSet,
 
     # Per-intent regressions.
     support = np.bincount(t, minlength=k)
-    per_class = [
+    per_class: list[dict[str, Any]] = [
         {"label": labels[i], "baseline_f1": float(fb[i]), "candidate_f1": float(fc[i]),
          "delta": float(fc[i] - fb[i]), "support": int(support[i])}
         for i in range(k)

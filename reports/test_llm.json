@@ -1,0 +1,20 @@
+{
+  "system": "llm-openai_gpt-oss-20b-788bfd5e",
+  "split": "test",
+  "n": 385,
+  "subset": {
+    "n_per_class": 5,
+    "seed": 42
+  },
+  "counts": {
+    "total": 385,
+    "answered": 370,
+    "correct": 314,
+    "invalid_output": 15,
+    "provider_error": 0,
+    "unknown_failure": 0
+  },
+  "accuracy": 0.8155844155844156,
+  "macro_f1": 0.8176028877327579,
+  "weighted_f1": 0.8176028877327578
+}

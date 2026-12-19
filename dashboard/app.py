@@ -79,8 +79,7 @@ def load_scan(reports_dir: str, signature: tuple) -> ScanResult:
 # ----------------------------- sidebar + empty states ----------------------------- #
 st.sidebar.title("REGDET")
 st.sidebar.caption("Regression detection for LLM features. New here? Start with the **Overview** tab.")
-reports_dir = st.sidebar.text_input("Reports folder", value=DEFAULT_DIR, key="reports_dir",
-                                    help="The folder the dashboard reads. It never writes anything.")
+reports_dir = DEFAULT_DIR  # fixed by the server; visitors cannot choose a path
 if st.sidebar.button("Reload files"):
     st.cache_data.clear()
     st.rerun()
@@ -90,7 +89,7 @@ st.caption("Compares a candidate system with a baseline on the same labelled exa
            "the difference is a real regression or just noise.")
 
 if not Path(reports_dir).is_dir():
-    st.error(f"The folder `{reports_dir}` does not exist. Check the path in the sidebar.")
+    st.error(f"The folder `{reports_dir}` does not exist. Check REGDET_REPORTS_DIR.")
     st.stop()
 
 scan = load_scan(reports_dir, reports_signature(reports_dir))
@@ -167,9 +166,12 @@ def render_overview() -> None:
     st.write("When you change a prompt or swap a model, an LLM feature can quietly get worse. REGDET runs the "
              "same labelled examples through a **baseline** and a **candidate** system, compares them example "
              "by example, and gives a verdict that separates a real regression from random noise.")
+    st.warning("**Limits:** results come from one English banking dataset (BANKING77). The LLM comparison "
+               "uses 385 examples, so small changes cannot be told from noise. The detector thresholds are "
+               "chosen values, not statistically calibrated.")
     st.subheader("How it works")
     st.markdown("""
-1. **Data.** BANKING77: short banking customer messages, each labelled with one of 77 intents. The test split is never touched; evaluation uses the development split.
+1. **Data.** BANKING77: short banking customer messages, each labelled with one of 77 intents. The dashboard shows development-split results; the held-out test split was evaluated once at the end (see the README).
 2. **Systems.** A TF-IDF + logistic regression model (cheap, local) and an LLM classifier. Both produce one label per message through the same format.
 3. **Scoring.** Accuracy, precision, recall, F1, macro-F1 and a confusion matrix. Unusable LLM answers count as wrong and are tracked separately.
 4. **Paired comparison.** Same examples, same order. The change in macro-F1 comes with a bootstrap confidence interval so noise is not mistaken for a regression.
@@ -185,23 +187,6 @@ def render_overview() -> None:
 - **Degraded system must be flagged.** Predictions were deliberately damaged by known amounts and the detector had to notice.
 - **Real regressions.** The baseline was genuinely retrained with a worse setup (less data, label noise, heavy regularisation) and the detector had to notice.
 - **Run-to-run noise.** The same LLM prompt was run twice to measure how much the score moves by itself.
-""")
-    with st.expander("Likely interview questions and short answers"):
-        s = SETTINGS
-        st.markdown(f"""
-**Why macro-F1 and not accuracy?** Accuracy lets common intents dominate and can hide a rare intent that is completely broken. Macro-F1 gives each of the 77 intents equal weight.
-
-**Why count invalid LLM outputs as wrong instead of dropping them?** Dropping them would make a flaky model look better. Bad output and outages are tracked separately: a sharp rise in invalid output is FAILED, while an outage is INCONCLUSIVE.
-
-**Why a confidence interval?** One drop can be noise. The LLM is not perfectly repeatable (see the run-to-run noise on the Validation tab). The paired bootstrap resamples the examples {s['n_bootstrap']} times to show the plausible range of the true change. FAILED needs a drop of at least {s['fail_delta']} **and** an interval entirely below 0.
-
-**What does INCONCLUSIVE mean?** The measurement cannot be trusted: fewer than {s['min_examples']} paired examples, or more than {s['max_failure_rate']:.0%} provider errors. The tool refuses to claim either a pass or a regression.
-
-**Why a TF-IDF baseline?** It shows whether the LLM adds value over a cheap, fast model, so the project is a comparison rather than a demo.
-
-**How do you control cost?** Latency percentiles, token counts and an estimated cost are recorded per run, with a call limit and a cost budget. Cost is an estimate from a configured price list, not a bill.
-
-**What are the limits?** With few examples per intent, per-intent scores are noisy (check the support column). Results describe the evaluation set only, and the cost figures are estimates.
 """)
     st.caption(f"This folder currently holds {len(scan.runs)} run(s) and {len(scan.regressions)} comparison(s).")
 
@@ -562,6 +547,14 @@ def render_validation() -> None:
                    "trust the metric; the second row removes those examples to isolate pure label noise.")
 
 
+def safely(render, *args) -> None:
+    """A report with wrong value types shows a message instead of a traceback."""
+    try:
+        render(*args)
+    except Exception as exc:  # noqa: BLE001
+        st.error(f"This section could not be shown ({type(exc).__name__}). Check the saved report files.")
+
+
 # ----------------------------- page ----------------------------- #
 tab_over, tab_run, tab_cmp, tab_val = st.tabs(["Overview", "Run", "Compare", "Validation evidence"])
 
@@ -579,7 +572,7 @@ with tab_run:
         chosen = st.selectbox("Run", keys, format_func=lambda k: by_key[k].label, key="run_select",
                               help="Evaluation reports come from scripts/run_tfidf_baseline.py; prediction "
                                    "files from scripts/export_predictions.py.")
-        render_run(by_key[chosen])
+        safely(render_run, by_key[chosen])
 
 with tab_cmp:
     st.write("Baseline versus candidate on the same examples: is the difference a real regression?")
@@ -593,7 +586,7 @@ with tab_cmp:
             "Regression result", range(len(regs)), key="regression_select",
             format_func=lambda i: (f"{regs[i]['status']} · {regs[i]['baseline_run']} → "
                                    f"{regs[i]['candidate_run']} · n={regs[i]['n_examples']}"))
-        render_regression(regs[idx])
+        safely(render_regression, regs[idx])
 
 with tab_val:
     render_validation()

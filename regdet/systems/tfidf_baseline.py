@@ -164,18 +164,6 @@ class TfidfBaseline:
 
 def to_case_results(records: list[dict]) -> list[CaseResult]:
     """Convert baseline predictions to the evaluator's CaseResult format."""
-    out = []
-    for r in records:
-        ok = r["status"] == "ok"
-        out.append(
-            CaseResult(
-                case_id=r["example_id"],
-                expected_category=r["true_label"],
-                predicted_category=r["predicted_label"],
-                passed=ok and r["predicted_label"] == r["true_label"],
-                latency_ms=r["latency_ms"] or 0.0,
-                tokens=0,
-                error=None if ok else "no category: empty or invalid input",
-            )
-        )
-    return out
+    from ..records import PredictionRecord, to_case_results as convert
+
+    return convert([PredictionRecord.from_tfidf(r) for r in records])

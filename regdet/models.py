@@ -56,6 +56,7 @@ class CaseResult(BaseModel):
     latency_ms: float = 0.0
     tokens: int = 0
     error: str | None = None
+    status: str | None = None   # recorded outcome (see regdet.records); the error text is only a fallback
 
 
 class RunRecord(BaseModel):

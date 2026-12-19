@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,9 +7,26 @@ name = "regdet"
 version = "0.1.0"
 description = "Catch LLM classifier regressions before they ship"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 # Pinned dependencies live in requirements.txt.
 
 [tool.setuptools.packages.find]
 include = ["regdet*"]
+
+[tool.mypy]
+files = ["regdet"]
+python_version = "3.11"
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+module = ["sklearn.*", "joblib", "scipy.*"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["regdet"]
+
+[tool.coverage.report]
+fail_under = 85
+show_missing = true
