@@ -5,6 +5,9 @@
   python -m regdet.gate seed FILE  # reuse responses from an export_predictions checkpoint
   python -m regdet.gate approve    # accept the current replayed result as the baseline
 
+Experiments: `record` and `check` accept --prompt, --recordings and --model; `check --out DIR`
+saves predictions and a summary for the dashboard. The approved baseline is never changed by them.
+
 Exit codes: 0 PASS/WARNING, 1 FAILED, 2 pairing or usage error, 3 INCONCLUSIVE,
 4 recording stopped early, 5 evaluation required.
 """
@@ -15,10 +18,11 @@ import hashlib
 import json
 import logging
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
 
+from .dashboard_data import metrics_from_predictions
 from .evaluation.regression import PairingError, PredictionSet, Status, compare
 from .manifest import build_manifest, write_manifest
 from .records import PredictionRecord, to_prediction_set
@@ -59,6 +63,7 @@ class Gate:
         self.examples = [r for r in rows if r["id"] in wanted]
         self.template = load_prompt_template(Path(config.prompt))
         self.recordings = Recordings(config.recordings)
+        self.predictions: list = []   # LLM predictions of the last replay (tokens, latency)
 
     def classifier(self, client, **kwargs) -> LLMClassifier:
         c = self.config
@@ -85,6 +90,7 @@ class Gate:
                 missing.append(ex)
         if missing:
             return None, missing
+        self.predictions = preds
         records = [PredictionRecord.from_llm(e["id"], e["label_name"], p)
                    for e, p in zip(self.examples, preds)]
         run_id = f"llm-{self.config.model.replace('/', '_')}-{clf.prompt_version}"
@@ -97,20 +103,55 @@ def _required(message: str) -> int:
     return EXIT_REQUIRED
 
 
-def check(gate: Gate, baseline_path: str) -> int:
+def usage_summary(preds: list) -> dict:
+    """Token use of a replayed run. Calls without provider usage are counted, never guessed."""
+    with_usage = [p for p in preds if p.prompt_tokens is not None and p.completion_tokens is not None]
+    n = len(with_usage)
+    return {"calls": len(preds), "calls_with_usage": n,
+            "prompt_tokens": sum(p.prompt_tokens for p in with_usage),
+            "completion_tokens": sum(p.completion_tokens for p in with_usage),
+            "mean_prompt_tokens": round(sum(p.prompt_tokens for p in with_usage) / n, 1) if n else None}
+
+
+def per_intent(ps: PredictionSet) -> dict[str, float]:
+    return {r["label"]: r["f1"] for r in metrics_from_predictions(ps)["per_class"]}
+
+
+def write_outputs(gate: Gate, baseline: PredictionSet, candidate: PredictionSet, result, out_dir: str) -> None:
+    """Save everything the dashboard and the case study need into `out_dir`."""
+    out = Path(out_dir)
+    baseline.save(out / "predictions" / f"{baseline.run_id}.json")
+    candidate.save(out / "predictions" / f"{candidate.run_id}.json")
+    result.save(out / f"regression_{baseline.run_id}_vs_{candidate.run_id}.json")
+    summary = {"run_id": candidate.run_id, "model": gate.config.model, "prompt": gate.config.prompt,
+               "prompt_version": gate.prompt_version, "status": result.status.value,
+               "delta_macro_f1": result.delta_macro_f1, "ci": [result.ci_low, result.ci_high],
+               "baseline_invalid_rate": result.baseline_invalid_rate,
+               "candidate_invalid_rate": result.candidate_invalid_rate,
+               "usage": usage_summary(gate.predictions),
+               "per_intent_f1": {"baseline": per_intent(baseline), "candidate": per_intent(candidate)}}
+    (out / f"experiment_{candidate.run_id}.json").write_text(json.dumps(summary, indent=2) + "\n",
+                                                           encoding="utf-8", newline="\n")
+
+
+def check(gate: Gate, baseline_path: str, out_dir: str | None = None) -> int:
     candidate, missing = gate.replay()
     if candidate is None:
         return _required(f"{len(missing)} of {len(gate.examples)} requests have no recording "
                          f"(prompt, model, settings or data changed).")
     if not Path(baseline_path).exists():
         return _required(f"no approved baseline at {baseline_path}.")
+    baseline = PredictionSet.load(baseline_path)
     try:
-        result = compare(PredictionSet.load(baseline_path), candidate)
+        result = compare(baseline, candidate)
     except PairingError as e:
         print(f"PAIRING ERROR: {e}. The evaluation data changed; review and `approve` a new baseline.",
               file=sys.stderr)
         return EXIT_ERROR
     print(result.explain())
+    if out_dir:
+        write_outputs(gate, baseline, candidate, result, out_dir)
+        print(f"saved to {out_dir}")
     return {Status.FAILED: EXIT_FAILED, Status.INCONCLUSIVE: EXIT_INCONCLUSIVE}.get(result.status, EXIT_OK)
 
 
@@ -183,14 +224,22 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("checkpoint", nargs="?", help="seed only")
     ap.add_argument("--config", default="gate/config.json")
     ap.add_argument("--baseline", help="override the baseline path (CI uses the target branch's)")
+    ap.add_argument("--prompt", help="experiment: use this prompt file instead of the configured one")
+    ap.add_argument("--recordings", help="experiment: use this recordings file")
+    ap.add_argument("--model", help="experiment: use this model id (the baseline stays the approved one)")
+    ap.add_argument("--out", help="check: also save predictions, regression and a summary here")
     ap.add_argument("--min-interval", type=float, default=2.0, help="record: seconds between calls")
     a = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
-    gate = Gate(load_config(a.config))
+    config = load_config(a.config)
+    overrides = {k: v for k, v in (("prompt", a.prompt), ("recordings", a.recordings), ("model", a.model)) if v}
+    if overrides and a.command in ("approve", "seed"):
+        ap.error("--prompt, --recordings and --model are for experiments: use them with check or record")
+    gate = Gate(replace(config, **overrides))
     baseline = a.baseline or gate.config.baseline
     if a.command == "check":
-        return check(gate, baseline)
+        return check(gate, baseline, a.out)
     if a.command == "approve":
         return approve(gate, baseline)
     if a.command == "seed":

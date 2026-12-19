@@ -1,0 +1,489 @@
+{
+  "base_run": "tfidf-dev-full",
+  "base_examples": 2001,
+  "base_accuracy": 0.8770614692653673,
+  "trials": 200,
+  "n_bootstrap": 500,
+  "symmetric_noise": 0.01,
+  "sizes": [
+    200,
+    385,
+    1000,
+    2001
+  ],
+  "drops": [
+    0.0,
+    0.01,
+    0.02,
+    0.03,
+    0.05,
+    0.1
+  ],
+  "results": {
+    "200": {
+      "0.00": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 184,
+          "WARNING": 16,
+          "FAILED": 0,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 0.08,
+        "flagged_ci": [
+          0.04984015517626642,
+          0.12599048979512317
+        ],
+        "failed_rate": 0.0,
+        "failed_ci": [
+          0.0,
+          0.018846005918320894
+        ]
+      },
+      "0.01": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 107,
+          "WARNING": 93,
+          "FAILED": 0,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 0.465,
+        "flagged_ci": [
+          0.39718443070423204,
+          0.5341347897100506
+        ],
+        "failed_rate": 0.0,
+        "failed_ci": [
+          0.0,
+          0.018846005918320894
+        ]
+      },
+      "0.02": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 21,
+          "WARNING": 175,
+          "FAILED": 4,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 0.895,
+        "flagged_ci": [
+          0.8448186177864638,
+          0.9302930375380627
+        ],
+        "failed_rate": 0.02,
+        "failed_ci": [
+          0.007804300176394188,
+          0.050287865505193874
+        ]
+      },
+      "0.03": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 1,
+          "WARNING": 130,
+          "FAILED": 69,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 0.995,
+        "flagged_ci": [
+          0.9722256001302286,
+          0.999116854010634
+        ],
+        "failed_rate": 0.345,
+        "failed_ci": [
+          0.2825968690139029,
+          0.41324539282077655
+        ]
+      },
+      "0.05": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 0,
+          "WARNING": 2,
+          "FAILED": 198,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 1.0,
+        "flagged_ci": [
+          0.9811539940816791,
+          1.0
+        ],
+        "failed_rate": 0.99,
+        "failed_ci": [
+          0.9642775148038205,
+          0.9972533993962251
+        ]
+      },
+      "0.10": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 0,
+          "WARNING": 0,
+          "FAILED": 200,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 1.0,
+        "flagged_ci": [
+          0.9811539940816791,
+          1.0
+        ],
+        "failed_rate": 1.0,
+        "failed_ci": [
+          0.9811539940816791,
+          1.0
+        ]
+      }
+    },
+    "385": {
+      "0.00": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 198,
+          "WARNING": 2,
+          "FAILED": 0,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 0.01,
+        "flagged_ci": [
+          0.0027466006037749346,
+          0.03572248519617954
+        ],
+        "failed_rate": 0.0,
+        "failed_ci": [
+          0.0,
+          0.018846005918320894
+        ]
+      },
+      "0.01": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 86,
+          "WARNING": 114,
+          "FAILED": 0,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 0.57,
+        "flagged_ci": [
+          0.500703604055383,
+          0.636657955116052
+        ],
+        "failed_rate": 0.0,
+        "failed_ci": [
+          0.0,
+          0.018846005918320894
+        ]
+      },
+      "0.02": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 4,
+          "WARNING": 183,
+          "FAILED": 13,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 0.98,
+        "flagged_ci": [
+          0.9497121344948062,
+          0.9921956998236058
+        ],
+        "failed_rate": 0.065,
+        "failed_ci": [
+          0.03837598764975976,
+          0.10802003749917945
+        ]
+      },
+      "0.03": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 0,
+          "WARNING": 57,
+          "FAILED": 143,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 1.0,
+        "flagged_ci": [
+          0.9811539940816791,
+          1.0
+        ],
+        "failed_rate": 0.715,
+        "failed_ci": [
+          0.648845269187895,
+          0.773050948267227
+        ]
+      },
+      "0.05": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 0,
+          "WARNING": 0,
+          "FAILED": 200,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 1.0,
+        "flagged_ci": [
+          0.9811539940816791,
+          1.0
+        ],
+        "failed_rate": 1.0,
+        "failed_ci": [
+          0.9811539940816791,
+          1.0
+        ]
+      },
+      "0.10": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 0,
+          "WARNING": 0,
+          "FAILED": 200,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 1.0,
+        "flagged_ci": [
+          0.9811539940816791,
+          1.0
+        ],
+        "failed_rate": 1.0,
+        "failed_ci": [
+          0.9811539940816791,
+          1.0
+        ]
+      }
+    },
+    "1000": {
+      "0.00": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 200,
+          "WARNING": 0,
+          "FAILED": 0,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 0.0,
+        "flagged_ci": [
+          0.0,
+          0.018846005918320894
+        ],
+        "failed_rate": 0.0,
+        "failed_ci": [
+          0.0,
+          0.018846005918320894
+        ]
+      },
+      "0.01": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 81,
+          "WARNING": 119,
+          "FAILED": 0,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 0.595,
+        "flagged_ci": [
+          0.5257958199999483,
+          0.6606234388755706
+        ],
+        "failed_rate": 0.0,
+        "failed_ci": [
+          0.0,
+          0.018846005918320894
+        ]
+      },
+      "0.02": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 0,
+          "WARNING": 200,
+          "FAILED": 0,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 1.0,
+        "flagged_ci": [
+          0.9811539940816791,
+          1.0
+        ],
+        "failed_rate": 0.0,
+        "failed_ci": [
+          0.0,
+          0.018846005918320894
+        ]
+      },
+      "0.03": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 0,
+          "WARNING": 55,
+          "FAILED": 145,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 1.0,
+        "flagged_ci": [
+          0.9811539940816791,
+          1.0
+        ],
+        "failed_rate": 0.725,
+        "failed_ci": [
+          0.6593153404748534,
+          0.7822039568619022
+        ]
+      },
+      "0.05": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 0,
+          "WARNING": 0,
+          "FAILED": 200,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 1.0,
+        "flagged_ci": [
+          0.9811539940816791,
+          1.0
+        ],
+        "failed_rate": 1.0,
+        "failed_ci": [
+          0.9811539940816791,
+          1.0
+        ]
+      },
+      "0.10": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 0,
+          "WARNING": 0,
+          "FAILED": 200,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 1.0,
+        "flagged_ci": [
+          0.9811539940816791,
+          1.0
+        ],
+        "failed_rate": 1.0,
+        "failed_ci": [
+          0.9811539940816791,
+          1.0
+        ]
+      }
+    },
+    "2001": {
+      "0.00": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 200,
+          "WARNING": 0,
+          "FAILED": 0,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 0.0,
+        "flagged_ci": [
+          0.0,
+          0.018846005918320894
+        ],
+        "failed_rate": 0.0,
+        "failed_ci": [
+          0.0,
+          0.018846005918320894
+        ]
+      },
+      "0.01": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 74,
+          "WARNING": 126,
+          "FAILED": 0,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 0.63,
+        "flagged_ci": [
+          0.5612250134987606,
+          0.6938750249624759
+        ],
+        "failed_rate": 0.0,
+        "failed_ci": [
+          0.0,
+          0.018846005918320894
+        ]
+      },
+      "0.02": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 0,
+          "WARNING": 200,
+          "FAILED": 0,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 1.0,
+        "flagged_ci": [
+          0.9811539940816791,
+          1.0
+        ],
+        "failed_rate": 0.0,
+        "failed_ci": [
+          0.0,
+          0.018846005918320894
+        ]
+      },
+      "0.03": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 0,
+          "WARNING": 48,
+          "FAILED": 152,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 1.0,
+        "flagged_ci": [
+          0.9811539940816791,
+          1.0
+        ],
+        "failed_rate": 0.76,
+        "failed_ci": [
+          0.69626534544272,
+          0.8139347314797533
+        ]
+      },
+      "0.05": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 0,
+          "WARNING": 0,
+          "FAILED": 200,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 1.0,
+        "flagged_ci": [
+          0.9811539940816791,
+          1.0
+        ],
+        "failed_rate": 1.0,
+        "failed_ci": [
+          0.9811539940816791,
+          1.0
+        ]
+      },
+      "0.10": {
+        "trials": 200,
+        "status_counts": {
+          "PASS": 0,
+          "WARNING": 0,
+          "FAILED": 200,
+          "INCONCLUSIVE": 0
+        },
+        "flagged_rate": 1.0,
+        "flagged_ci": [
+          0.9811539940816791,
+          1.0
+        ],
+        "failed_rate": 1.0,
+        "failed_ci": [
+          0.9811539940816791,
+          1.0
+        ]
+      }
+    }
+  },
+  "note": "artificial flips of TF-IDF predictions; samples are random, not stratified"
+}

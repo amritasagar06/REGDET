@@ -26,6 +26,7 @@ cannot merge until it has been evaluated against an approved baseline. No API ke
 | Operations | Latency, tokens, estimated cost, call and cost limits, resumable LLM runs, retry warnings in the log |
 | Delivery | Streamlit dashboard, GitHub Actions, non-root Docker image |
 | Quality gates | `ruff`, `mypy`, secret scan, `pip-audit`, tests with an 85% coverage floor |
+| Experiments | Prompt variants run through the same gate without touching the baseline; offline power and false-alarm study of the detector |
 
 **Experimental:** the detector thresholds are chosen values, not statistically calibrated.
 
@@ -151,6 +152,29 @@ Limits: recordings could be hand-edited, so review them in pull requests. Replay
 behaviour at recording time, not later provider changes; that needs scheduled live runs, which are
 not built. Changing the dev data or subset changes the fingerprint and needs a new approved baseline.
 
+## Prompt experiments
+
+Three prompt variants live in `prompts/experiments/`. All keep the same safety rules and JSON
+output format as the approved prompt:
+
+| Variant | Change |
+|---|---|
+| `short.txt` | Shorter instructions |
+| `descriptions.txt` | Adds hints for 13 easily confused intents, **written after looking at the dev errors, so any result is dev-tuned** |
+| `fewshot.txt` | Adds 13 worked examples taken from the training split only |
+
+Each variant is recorded to its own file and judged against the approved baseline. The approved
+baseline and `gate/recordings.jsonl` are never modified by experiments:
+
+```bash
+python -m regdet.gate record --prompt prompts/experiments/descriptions.txt --recordings reports/experiments/rec.jsonl
+python -m regdet.gate check  --prompt prompts/experiments/descriptions.txt --recordings reports/experiments/rec.jsonl --out reports/experiments
+python scripts/summarize_experiments.py          # tables for docs/case-study.md
+```
+
+Open the results in the dashboard with `REGDET_REPORTS_DIR=reports/experiments streamlit run dashboard/app.py`.
+`docs/case-study.md` holds the expectations that were written before any variant was run.
+
 ## Docker
 
 ```bash
@@ -168,7 +192,7 @@ One workflow (`ci.yml`), three jobs, all required on `main`. None makes paid API
 
 | Job | Steps |
 |---|---|
-| `test` | `ruff`, `mypy`, secret scan over the full history, `pip-audit`, tests with an 85% coverage floor (91% measured at the time of writing, 173 offline tests) |
+| `test` | `ruff`, `mypy`, secret scan over the full history, `pip-audit`, tests with an 85% coverage floor (91% measured at the time of writing, 186 offline tests) |
 | `eval` | detector self-check on a fixed 385-example dev subset (unchanged passes, degraded fails), then the replay gate against the target branch's baseline |
 | `docker` | build, run, run the gate inside the image, check the container is not root |
 
@@ -214,18 +238,27 @@ Dev and test results are kept apart. Everything below is **dev split** unless st
 |---|---|---|
 | 0.8771 | 0.8719 | 0.8773 |
 
-### Held-out test split (TF-IDF, n=3,080)
+### Held-out test split
 
-Evaluated once, with the configuration frozen before looking (`reports/test_tfidf.json`).
+Each system was evaluated once, with its configuration frozen before looking. The LLM was scored on a
+fixed stratified subset (5 per intent, seed 42, 385 examples) with the approved prompt `788bfd5e`.
 
 | Rows | n | Accuracy | Macro-F1 | Weighted-F1 |
 |---|---|---|---|---|
 | All test rows | 3,080 | 0.8860 | 0.8864 | 0.8864 |
 | Excluding texts also in train | 3,075 | 0.8859 | 0.8861 | 0.8862 |
 
-The LLM has **not** been evaluated on the test split yet (`scripts/evaluate_test_llm.py` is written,
-resumable and refuses to overwrite a finished report). Any LLM test result will describe the
-prompt that was frozen at the time.
+| System | Test rows | n | Accuracy | Macro-F1 | Invalid output |
+|---|---|---|---|---|---|
+| TF-IDF + logistic regression | all | 3,080 | 0.8860 | 0.8864 | 0 |
+| TF-IDF + logistic regression | same subset as the LLM | 385 | 0.9039 | 0.9027 | 0 |
+| LLM (`openai/gpt-oss-20b`) | fixed subset | 385 | 0.8156 | 0.8176 | 15 (3.9%) |
+
+Reproduce: `scripts/evaluate_test_split.py` (`--subset 5` for the 385-example row) and
+`scripts/evaluate_test_llm.py`. The LLM's test score (macro-F1 0.8176) is close to its dev-subset
+score (0.8128), so the dev result was not a lucky draw. The cheap baseline beats the LLM on both
+subsets, and the gap on the test subset (0.085 macro-F1) is larger than on dev (0.026). That
+test-subset gap is a point difference; no paired confidence interval was computed for it.
 
 ### Detector validation (simulated candidates)
 Candidates derived from the real TF-IDF dev predictions (385-example stratified
@@ -258,6 +291,39 @@ on the training split only.
 | MiniLM embeddings + LR | 0.9235 | +0.0516 | [+0.037, +0.068] | PASS (improvement) |
 
 The regressions are induced, but each is a genuinely retrained model. Dev-set results only.
+
+### Detector power and false alarms (offline study)
+
+`scripts/power_study.py` takes the real TF-IDF dev predictions (all 2,001 examples), samples n of
+them at random, flips a share of the correct predictions to wrong ones (plus 1% symmetric noise so
+that unchanged systems are not identical), and runs the real detector. 200 trials per cell, 500
+bootstrap resamples per comparison (the detector default is 2,000). Cells show the share of trials
+**flagged (WARNING or FAILED) / FAILED**. Raw numbers and intervals: `reports/power_study.json`;
+chart: `docs/power_study.png`.
+
+| Injected drop | n=200 | n=385 | n=1000 | n=2001 |
+|---|---|---|---|---|
+| 0% (false alarms) | 8.0% / 0.0% | 1.0% / 0.0% | 0.0% / 0.0% | 0.0% / 0.0% |
+| 1% | 46.5% / 0.0% | 57.0% / 0.0% | 59.5% / 0.0% | 63.0% / 0.0% |
+| 2% | 89.5% / 2.0% | 98.0% / 6.5% | 100.0% / 0.0% | 100.0% / 0.0% |
+| 3% | 99.5% / 34.5% | 100.0% / 71.5% | 100.0% / 72.5% | 100.0% / 76.0% |
+| 5% | 100.0% / 99.0% | 100.0% / 100.0% | 100.0% / 100.0% | 100.0% / 100.0% |
+| 10% | 100.0% / 100.0% | 100.0% / 100.0% | 100.0% / 100.0% | 100.0% / 100.0% |
+
+![Detector power and false-alarm rates by sample size](docs/power_study.png)
+
+What it shows:
+
+- **False alarms:** with 1% symmetric noise, 8% of trials at n=200 were flagged (all WARNING, none
+  FAILED); 1% at n=385; none at n=1,000 or n=2,001 (0 of 200 each, so the true rate is below about 2%).
+- **Sensitivity:** a 1-point drop is flagged in 47% to 63% of trials; a 2-point drop in at least 89%,
+  but it is almost never FAILED; a 3-point drop is FAILED in 35% (n=200) to 76% (n=2,001) of trials;
+  5 points or more is FAILED in at least 99%.
+- **Why FAILED is rare below 3 points:** FAILED needs a macro-F1 drop of at least 0.03 by design.
+  Smaller drops are reported as WARNING.
+
+Limits: these are artificial flips of one system's predictions, random rather than stratified
+samples, and the thresholds are chosen, not calibrated. It says nothing about every kind of real regression.
 
 ### TF-IDF vs LLM (dev subset, n=385)
 `openai/gpt-oss-20b` (Groq), prompt `788bfd5e`: macro-F1 0.8128 vs 0.8385 for TF-IDF
@@ -305,9 +371,9 @@ regdet/
   subset.py taxonomy.py io.py models.py ops.py dashboard_data.py
   evaluation/                metrics.py regression.py simulation.py eval_report.py
   systems/                   llm_classifier.py tfidf_baseline.py
-scripts/                     dataset prep, TF-IDF run, LLM export, test-split runs, validation, secret scan
+scripts/                     dataset prep, TF-IDF run, LLM export, test-split runs, validation, power study, experiment summary, secret scan
 gate/                        config.json recordings.jsonl baseline.json manifest_baseline.json
-prompts/ dashboard/ tests/ data/banking77/ reports/ docs/
+prompts/ (+ experiments/) dashboard/ tests/ data/banking77/ reports/ docs/
 .github/workflows/           ci.yml live-eval.yml
 ```
 
@@ -319,21 +385,20 @@ prompts/ dashboard/ tests/ data/banking77/ reports/ docs/
   unusable-JSON rate changes between identical runs.
 - **Provider dependency:** one provider and one model. Groq's free-tier limits restrict run size.
 - **Cost figures** are estimates from `config/pricing.json` (see its `as_of` date).
-- **Statistics:** thresholds are not calibrated. The 385-example LLM comparisons have wide
+- **Statistics:** thresholds are not calibrated. The power study uses artificial flips and random samples. The 385-example LLM comparisons have wide
   intervals, and per-intent results (5 examples each) are noisy.
 - **Induced regressions** are deliberate retrains, not natural drift or a provider model update.
 - **CI** judges a prompt change only through committed recordings. It cannot see a provider
   silently changing a model, and recordings are reviewed by humans, not verified.
-- **One model and one prompt** are recorded in the gate. The LLM held-out test result is pending.
+- **One model and one prompt** are recorded in the gate. The LLM test score uses a 385-example subset, not the full test split.
 - **Result files** from `export_predictions.py` and `eval_report` still use their older shapes;
   the gate and the TF-IDF baseline share the new record.
 
 ## Future work
 
-- LLM result on the held-out test subset.
-- A prompt-variant case study and a power / false-alarm study of the detector.
+- Run the prompt variants and publish the case study (the experiments and expectations are in place).
 - Scheduled live evaluation to catch silent provider changes.
-- Run history and trends; a hosted dashboard demo.
+- Run history and trends.
 - Slack alerts for regression verdicts.
 
 ## Licence

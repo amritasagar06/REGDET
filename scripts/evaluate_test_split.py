@@ -2,6 +2,7 @@
 
   python scripts/evaluate_test_split.py --split dev   # rehearsal, writes nothing
   python scripts/evaluate_test_split.py               # test split -> reports/test_tfidf.json
+  python scripts/evaluate_test_split.py --subset 5    # same 385-example subset the LLM was scored on
 
 Uses the existing BaselineConfig. Do not change any model or prompt because of the result.
 """
@@ -11,6 +12,7 @@ import sys
 from pathlib import Path
 
 from regdet.evaluation.metrics import compute_metrics
+from regdet.subset import stratified_subset
 from regdet.systems.tfidf_baseline import BASELINE_VERSION, TfidfBaseline, to_case_results
 from regdet.taxonomy import Taxonomy
 
@@ -35,22 +37,27 @@ def scores(records: list[dict], taxonomy: Taxonomy) -> dict:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", choices=["test", "dev"], default="test")
-    ap.add_argument("--out", default="reports/test_tfidf.json")
+    ap.add_argument("--subset", type=int, metavar="N_PER_CLASS",
+                    help="score only the fixed stratified subset (seed 42) that the LLM test run uses")
+    ap.add_argument("--out", help="default reports/test_tfidf.json (reports/test_tfidf_subset.json with --subset)")
     a = ap.parse_args(argv)
-    out = Path(a.out)
+    out = Path(a.out or ("reports/test_tfidf_subset.json" if a.subset else "reports/test_tfidf.json"))
     if a.split == "test" and out.exists():
         print(f"REFUSED: {out} exists. The test split is evaluated once.", file=sys.stderr)
         return 2
 
     taxonomy = Taxonomy.from_json(DATA / "labels.json")
     train, rows = read_jsonl(DATA / "train.jsonl"), read_jsonl(DATA / f"{a.split}.jsonl")
+    if a.subset:
+        keep = set(stratified_subset(rows, a.subset, 42))
+        rows = [r for r in rows if r["id"] in keep]
     model = TfidfBaseline().fit([r["text"] for r in train], [r["label_name"] for r in train])
     records = model.predict([r["text"] for r in rows], example_ids=[r["id"] for r in rows],
                             true_labels=[r["label_name"] for r in rows])
     seen = {normalise(r["text"]) for r in train}
     unseen = [r for r in records if normalise(r["text"]) not in seen]
 
-    report = {"system": BASELINE_VERSION, "split": a.split, "config": model.meta["config"],
+    report = {"system": BASELINE_VERSION, "split": a.split, "subset_n_per_class": a.subset, "config": model.meta["config"],
               "all_rows": scores(records, taxonomy),
               "without_train_duplicates": scores(unseen, taxonomy)}
     print(json.dumps(report, indent=2))
