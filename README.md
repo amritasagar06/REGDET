@@ -4,12 +4,17 @@
 
 [![ci](https://github.com/amritasagar06/REGDET/actions/workflows/ci.yml/badge.svg)](https://github.com/amritasagar06/REGDET/actions/workflows/ci.yml)
 
+**Live demo:** https://regdet-amrita.streamlit.app/
+(saved evaluation results, read-only; may need a few seconds to wake)
+
 A changed prompt or model can make an AI feature worse without any error being raised, and a
 single accuracy number can hide which cases broke. REGDET runs the old and new versions on the
 same labelled examples, measures the difference, and reports whether it is a real drop, noise,
 or an invalid measurement (for example a provider outage).
 
 The task is classifying banking customer messages into 77 intents (BANKING77).
+
+**Stack:** Python 3.11, scikit-learn, pydantic, numpy/scipy, pandas, Streamlit, pytest, mypy, ruff, GitHub Actions, Docker.
 
 In CI, a **replay gate** re-scores recorded model responses offline, so a prompt or model change
 cannot merge until it has been evaluated against an approved baseline. No API key is needed in CI.
@@ -376,6 +381,58 @@ gate/                        config.json recordings.jsonl baseline.json manifest
 prompts/ (+ experiments/) dashboard/ tests/ data/banking77/ reports/ docs/
 .github/workflows/           ci.yml live-eval.yml
 ```
+
+## How good are these results?
+
+Two different questions, answered separately.
+
+**As a detector (the point of the project): good evidence, with limits.** On simulated candidates it
+raised no alarm on unchanged systems (A/A), flagged a 1-point drop as WARNING in 17 of 20 runs and a
+5-point or larger drop as FAILED in 20 of 20. The offline power study quantifies the same thing
+(false alarms 0% to 8%, depending on sample size). The limits: the thresholds are chosen, not
+calibrated; most evidence uses artificial degradations or retrained TF-IDF variants; and a *real* LLM
+prompt regression, recorded end to end with the real model, has not been demonstrated yet. What has
+been demonstrated on GitHub is that an unevaluated prompt change is blocked.
+
+**As a classifier (a means, not the goal): not competitive.** The zero-shot `openai/gpt-oss-20b`
+scored macro-F1 0.8128 on the dev subset and 0.8176 on a test subset, below a TF-IDF model on both
+(0.8385 and 0.9027). It also returned unusable output on about 4% of calls. This says one free-tier
+model with one prompt does worse than a trained linear model on this task. It does not say LLMs are
+worse in general; fine-tuned models are generally reported to score higher on BANKING77 than either system here.
+
+**Read the dev comparison with care.** Its WARNING rests on 385 examples, and the 95% interval for
+the macro-F1 change (about -0.076 to +0.021) includes zero, so by itself it is not proof of a loss.
+
+## What went wrong, and what was fixed
+
+| Problem found | Fix |
+|---|---|
+| Unusable LLM output was counted as a provider outage, so a model returning 60% garbage was INCONCLUSIVE | Each prediction records why it failed; a sharp rise in invalid output now FAILS and outages stay INCONCLUSIVE |
+| CI could pass a broken prompt because it never saw the prompt or model | Replay gate: recorded responses keyed by a hash of the whole request; an unevaluated change exits with "evaluation required" and blocks the merge |
+| The public dashboard showed "No saved reports" because the evidence was not committed | The prediction and regression reports are committed; the dashboard reads only those |
+| Visitors could type a server folder path into the dashboard | The reports folder is fixed on the server; sections fail with a message instead of a traceback |
+| Failure types were guessed from error text | A shared prediction record carries a recorded status |
+| Dependencies had known advisories (`datasets`, `fsspec`); the dataset version was not pinned | Upgraded; `pip-audit` runs in CI; dataset pinned to a fixed revision and the split hashes were reproduced |
+| The test split had never been scored | Scored once per system, with the configuration frozen first |
+| Old pipeline code, an unused Slack module and a missing licence | Removed; packaged as an installable project; MIT licence added |
+| A first power-study run reused the same 385 examples for every sample size, which showed up as identical results across sizes | Script now builds the full 2,001-example baseline and refuses sizes the data cannot support |
+
+## Lessons learned
+
+- **A dashboard does not stop a regression; a gate wired into CI does.** Showing two scores is not
+  the same as blocking a bad change.
+- **Separate "the model answered badly" from "the system was down".** One is a quality signal, the
+  other is an invalid measurement. Treating them alike hid a real failure.
+- **Always keep a cheap baseline.** The simple TF-IDF model beat the LLM here; without it that
+  would have gone unnoticed.
+- **Small samples mean wide intervals.** A WARNING on 385 examples is a lead, not a verdict.
+- **Say which thresholds are chosen rather than calibrated,** then measure what they catch.
+- **Evaluate the test split once.** Repeated looks turn it into development data.
+- **Make long runs resumable and throttled.** Rate-limit retries consumed a free-tier daily quota;
+  recording responses and resuming made the held-out run possible.
+- **Be suspicious of identical results across conditions.** That is how the power-study data bug
+  was found.
+- **Report results that disappoint.** The README keeps the LLM losing to the baseline.
 
 ## Limitations
 
